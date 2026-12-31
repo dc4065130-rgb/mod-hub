@@ -1,0 +1,6 @@
+{
+  "name": "MOD HUB",
+  "description": "Android MOD APK Store for legally distributable community apps with direct APK downloads, version updates, Telegram integration, user requests, and a secure admin upload panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

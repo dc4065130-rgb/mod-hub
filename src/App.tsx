@@ -1,0 +1,478 @@
+import {useCallback, useEffect, useState} from 'react';
+import {
+  Bell,
+  Bookmark,
+  Compass,
+  LayoutGrid,
+  MessageSquarePlus,
+  Send,
+} from 'lucide-react';
+import {
+  APP_CATEGORIES,
+  type LocalDownloadEntry,
+  type ModApp,
+  type StoreSettings,
+  type StoreStats,
+  type UpdateNotification,
+} from '../shared/types.ts';
+import {api} from './lib/api.ts';
+import {safeExternalHref, triggerApkDownload} from './lib/format.ts';
+import {
+  appendDownloadHistory,
+  clearDownloadHistory,
+  readDownloadHistory,
+  readFavorites,
+  readLastSeenUpdateId,
+  writeFavorites,
+  writeLastSeenUpdateId,
+} from './lib/localStore.ts';
+import {AdminPanel} from './components/AdminPanel.tsx';
+import {AppCard} from './components/AppCard.tsx';
+import {AppDetailView} from './components/AppDetailView.tsx';
+import {HomeView} from './components/HomeView.tsx';
+import {LegalView} from './components/LegalView.tsx';
+import {LibraryView} from './components/LibraryView.tsx';
+import {RequestsView} from './components/RequestsView.tsx';
+import {UpdatesView} from './components/UpdatesView.tsx';
+
+type ViewKey =
+  | 'home'
+  | 'categories'
+  | 'updates'
+  | 'requests'
+  | 'library'
+  | 'admin'
+  | 'legal'
+  | 'detail';
+
+const EMPTY_SETTINGS: StoreSettings = {
+  storeName: 'MOD HUB',
+  telegramUrl: 'https://t.me/modhub_official',
+  telegramLabel: 'Join MOD HUB on Telegram',
+  supportEmail: 'community@modhub.example',
+  announcementText: '',
+  legalNotice: '',
+};
+
+const EMPTY_STATS: StoreStats = {
+  totalApps: 0,
+  totalDownloads: 0,
+  recentUpdatesCount: 0,
+  pendingRequestsCount: 0,
+};
+
+export default function App() {
+  const [view, setView] = useState<ViewKey>('home');
+  const [activeAppId, setActiveAppId] = useState<string | null>(null);
+  const [apps, setApps] = useState<ModApp[]>([]);
+  const [updates, setUpdates] = useState<UpdateNotification[]>([]);
+  const [settings, setSettings] = useState<StoreSettings>(EMPTY_SETTINGS);
+  const [stats, setStats] = useState<StoreStats>(EMPTY_STATS);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [favorites, setFavorites] = useState<string[]>(() => readFavorites());
+  const [history, setHistory] = useState<LocalDownloadEntry[]>(() =>
+    readDownloadHistory(),
+  );
+  const [lastSeenUpdateId, setLastSeenUpdateId] = useState<string>(() =>
+    readLastSeenUpdateId(),
+  );
+  // Admin session token held strictly in memory (never localStorage)
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [toast, setToast] = useState<string>('');
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    window.setTimeout(() => {
+      setToast((curr) => (curr === message ? '' : curr));
+    }, 2800);
+  }, []);
+
+  const refreshStore = useCallback(async () => {
+    try {
+      const payload = await api.bootstrap();
+      setApps(payload.apps);
+      setUpdates(payload.updates);
+      setSettings(payload.settings);
+      setStats(payload.stats);
+      setLoadError('');
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Unable to reach MOD HUB server.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshStore();
+  }, [refreshStore]);
+
+  const navigate = (nextView: ViewKey) => {
+    setView(nextView);
+    if (nextView !== 'detail') setActiveAppId(null);
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  };
+
+  const handleOpenApp = (app: ModApp) => {
+    setActiveAppId(app.id);
+    setView('detail');
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  };
+
+  const handleDownloadApp = (app: ModApp) => {
+    triggerApkDownload(app.id, app.apkFileName);
+    const updatedHistory = appendDownloadHistory(app);
+    setHistory(updatedHistory);
+    setApps((prev) =>
+      prev.map((a) => (a.id === app.id ? {...a, downloads: a.downloads + 1} : a)),
+    );
+    setStats((prev) => ({...prev, totalDownloads: prev.totalDownloads + 1}));
+    showToast(`Downloading ${app.name} v${app.version}`);
+  };
+
+  const handleToggleFavorite = (appId: string) => {
+    setFavorites((prev) => {
+      const exists = prev.includes(appId);
+      const next = exists ? prev.filter((id) => id !== appId) : [...prev, appId];
+      writeFavorites(next);
+      showToast(exists ? 'Removed from favorites' : 'Saved to favorites');
+      return next;
+    });
+  };
+
+  const handleClearHistory = () => {
+    clearDownloadHistory();
+    setHistory([]);
+    showToast('Download history cleared');
+  };
+
+  const handleMarkAllSeen = () => {
+    const newest = updates[0]?.id || '';
+    if (newest) {
+      writeLastSeenUpdateId(newest);
+      setLastSeenUpdateId(newest);
+      showToast('All updates marked as read');
+    }
+  };
+
+  const activeApp = activeAppId
+    ? apps.find((a) => a.id === activeAppId) || null
+    : null;
+  const telegramHref = safeExternalHref(settings.telegramUrl);
+
+  const navItems: Array<{key: ViewKey; label: string}> = [
+    {key: 'home', label: 'Discover'},
+    {key: 'categories', label: 'Categories'},
+    {key: 'updates', label: 'Updates'},
+    {key: 'requests', label: 'Requests'},
+    {key: 'library', label: 'Library'},
+  ];
+
+  const categoriesCount = (cat: string) =>
+    apps.filter((a) => a.category === cat).length;
+
+  return (
+    <div className="min-h-screen bg-[#09090D] text-[#F4F3F8] flex flex-col">
+      {/* Strict 3-Zone Top Bar Contract */}
+      <header className="sticky top-0 z-40 h-16 border-b border-white/[0.06] bg-[#09090D]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-8 px-5 sm:px-8">
+          {/* Zone 1: Single-element Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => navigate('home')}
+            className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            MOD HUB
+          </button>
+
+          {/* Zone 2: 5 concise single-line text nav links */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden lg:flex items-center gap-7 text-sm font-medium text-zinc-400"
+          >
+            {navItems.map((item) => {
+              const active =
+                view === item.key || (view === 'detail' && item.key === 'home');
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => navigate(item.key)}
+                  className={`relative py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active ? 'text-white' : 'hover:text-zinc-100'
+                  }`}
+                >
+                  {item.label}
+                  {active && (
+                    <span className="absolute inset-x-0 -bottom-[21px] h-[2px] bg-violet-500" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: 1 primary action */}
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate('admin')}
+              className={`min-h-[38px] rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                view === 'admin'
+                  ? 'bg-violet-500 text-white'
+                  : 'bg-violet-600 text-white hover:bg-violet-500'
+              }`}
+            >
+              Admin Panel
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Container */}
+      <main className="mx-auto w-full max-w-7xl flex-1 px-5 sm:px-8 pt-8 pb-28 lg:pb-16">
+        {loading ? (
+          <div className="py-24 text-center text-sm text-zinc-400">
+            Loading MOD HUB catalog...
+          </div>
+        ) : loadError ? (
+          <div className="rounded-2xl bg-[#13131C] border border-rose-500/30 p-8 text-center space-y-3">
+            <p className="text-base font-medium text-white">
+              Could not load catalog
+            </p>
+            <p className="text-sm text-rose-200">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void refreshStore()}
+              className="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        ) : view === 'home' ? (
+          <HomeView
+            apps={apps}
+            updates={updates}
+            settings={settings}
+            stats={stats}
+            favorites={favorites}
+            selectedCategory={selectedCategory}
+            searchQuery={searchQuery}
+            onSelectCategory={setSelectedCategory}
+            onSearchChange={setSearchQuery}
+            onOpenApp={handleOpenApp}
+            onDownloadApp={handleDownloadApp}
+            onToggleFavorite={handleToggleFavorite}
+            onNavigate={(next) => navigate(next)}
+          />
+        ) : view === 'categories' ? (
+          <div className="space-y-10 animate-enter">
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight text-white">
+                Categories
+              </h1>
+              <p className="mt-1.5 text-sm text-zinc-400">
+                Explore every legally distributable Android MOD APK organized by collection.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {APP_CATEGORIES.map((category) => {
+                const isActive = selectedCategory === category;
+                const count = categoriesCount(category);
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() =>
+                      setSelectedCategory(isActive ? 'All' : category)
+                    }
+                    className={`rounded-2xl p-6 text-left border transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-violet-600/15 border-violet-500/60'
+                        : 'bg-[#13131C] border-white/[0.06] hover:border-white/[0.16]'
+                    }`}
+                  >
+                    <div className="text-base font-semibold text-white">
+                      {category}
+                    </div>
+                    <div className="mt-1.5 text-xs font-mono tabular-nums text-zinc-400">
+                      {count} {count === 1 ? 'package' : 'packages'}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-semibold text-white">
+                  {selectedCategory === 'All' ? 'All packages' : selectedCategory}
+                </h2>
+                {selectedCategory !== 'All' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory('All')}
+                    className="text-xs font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
+                  >
+                    Show all
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {apps
+                  .filter((a) =>
+                    selectedCategory === 'All'
+                      ? true
+                      : a.category === selectedCategory,
+                  )
+                  .map((app) => (
+                    <AppCard
+                      key={app.id}
+                      app={app}
+                      isFavorite={favorites.includes(app.id)}
+                      onOpen={handleOpenApp}
+                      onDownload={handleDownloadApp}
+                      onToggleFavorite={handleToggleFavorite}
+                    />
+                  ))}
+              </div>
+            </div>
+          </div>
+        ) : view === 'updates' ? (
+          <UpdatesView
+            updates={updates}
+            apps={apps}
+            lastSeenUpdateId={lastSeenUpdateId}
+            onMarkAllSeen={handleMarkAllSeen}
+            onOpenApp={handleOpenApp}
+            onDownloadApp={handleDownloadApp}
+          />
+        ) : view === 'requests' ? (
+          <RequestsView onSubmitted={() => void refreshStore()} />
+        ) : view === 'library' ? (
+          <LibraryView
+            apps={apps}
+            favorites={favorites}
+            history={history}
+            onOpenApp={handleOpenApp}
+            onDownloadApp={handleDownloadApp}
+            onToggleFavorite={handleToggleFavorite}
+            onClearHistory={handleClearHistory}
+            onBrowseAll={() => navigate('home')}
+          />
+        ) : view === 'legal' ? (
+          <LegalView settings={settings} />
+        ) : view === 'admin' ? (
+          <AdminPanel
+            token={adminToken}
+            onTokenChange={setAdminToken}
+            apps={apps}
+            settings={settings}
+            onDataChanged={refreshStore}
+            onDownloadApp={handleDownloadApp}
+          />
+        ) : view === 'detail' && activeApp ? (
+          <AppDetailView
+            app={activeApp}
+            allApps={apps}
+            settings={settings}
+            favorites={favorites}
+            isFavorite={favorites.includes(activeApp.id)}
+            onBack={() => navigate('home')}
+            onOpenApp={handleOpenApp}
+            onDownload={handleDownloadApp}
+            onToggleFavorite={handleToggleFavorite}
+          />
+        ) : null}
+      </main>
+
+      {/* Clean Editorial Footer */}
+      <footer className="border-t border-white/[0.06] bg-[#0B0B11] pb-20 lg:pb-0">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 py-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-1.5 max-w-lg">
+            <div className="font-display text-base font-bold text-white">
+              MOD HUB
+            </div>
+            <p className="text-xs leading-relaxed text-zinc-500">
+              {settings.announcementText ||
+                'Community Android APK store hosting legally distributable open-source and authorized builds.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-6 text-xs text-zinc-400">
+            <button
+              type="button"
+              onClick={() => navigate('legal')}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Privacy Policy & Disclaimer
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('requests')}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Request an App
+            </button>
+            {telegramHref && (
+              <a
+                href={telegramHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-violet-300 hover:text-violet-200 transition-colors"
+              >
+                <Send className="h-3.5 w-3.5" />
+                Telegram
+              </a>
+            )}
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile Fixed Bottom Navigation Bar (respects 15% mobile sticky cap) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-14 border-t border-white/[0.08] bg-[#09090D]/95 backdrop-blur-md grid grid-cols-5"
+      >
+        {(
+          [
+            ['home', 'Home', Compass],
+            ['categories', 'Browse', LayoutGrid],
+            ['updates', 'Updates', Bell],
+            ['requests', 'Request', MessageSquarePlus],
+            ['library', 'Library', Bookmark],
+          ] as const
+        ).map(([key, label, Icon]) => {
+          const active = view === key || (view === 'detail' && key === 'home');
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => navigate(key)}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+                active ? 'text-violet-400' : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Non-intrusive Action Toast */}
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-18 lg:bottom-6 right-5 z-50 rounded-xl bg-[#191926] border border-violet-500/40 px-4 py-2.5 text-xs font-medium text-white shadow-xl shadow-black/50 animate-enter"
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

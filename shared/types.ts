@@ -1,0 +1,115 @@
+export const APP_CATEGORIES = [
+  'Games MOD APK',
+  'Social Media Apps',
+  'Entertainment Apps',
+  'Premium Apps',
+  'Tools & Utilities',
+  'New MOD APK',
+] as const;
+
+export type AppCategory = (typeof APP_CATEGORIES)[number];
+
+export interface VersionEntry {
+  version: string;
+  date: string;
+  changelog: string;
+  fileSizeLabel: string;
+}
+
+export interface ModApp {
+  id: string;
+  slug: string;
+  name: string;
+  packageName: string;
+  developer: string;
+  category: AppCategory;
+  version: string;
+  minAndroid: string;
+  fileSizeBytes: number;
+  fileSizeLabel: string;
+  description: string;
+  modFeatures: string[];
+  changelog: string;
+  iconUrl: string;
+  iconScale?: number;
+  accentHue?: string;
+  screenshots: string[];
+  apkFileName: string;
+  apkStoredName: string;
+  sha256: string;
+  downloads: number;
+  rating: number;
+  isTrending: boolean;
+  isFeatured: boolean;
+  legalNote: string;
+  createdAt: string;
+  updatedAt: string;
+  versionHistory: VersionEntry[];
+}
+
+export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'completed';
+
+export interface AppRequest {
+  id: string;
+  appName: string;
+  category: AppCategory;
+  requestedVersion: string;
+  details: string;
+  contactHandle?: string;
+  status: RequestStatus;
+  adminNote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UpdateNotification {
+  id: string;
+  appId: string;
+  appName: string;
+  appIcon: string;
+  iconScale?: number;
+  category: AppCategory;
+  version: string;
+  type: 'new' | 'update';
+  summary: string;
+  date: string;
+}
+
+export interface StoreSettings {
+  storeName: string;
+  telegramUrl: string;
+  telegramLabel: string;
+  supportEmail: string;
+  announcementText: string;
+  legalNotice: string;
+}
+
+export interface StoreStats {
+  totalApps: number;
+  totalDownloads: number;
+  recentUpdatesCount: number;
+  pendingRequestsCount: number;
+}
+
+export interface BootstrapPayload {
+  apps: ModApp[];
+  updates: UpdateNotification[];
+  settings: StoreSettings;
+  stats: StoreStats;
+  categories: readonly AppCategory[];
+}
+
+export interface AdminStatus {
+  source: 'env' | 'claimed' | 'unconfigured';
+  authenticated: boolean;
+}
+
+export interface LocalDownloadEntry {
+  appId: string;
+  name: string;
+  version: string;
+  fileSizeLabel: string;
+  iconUrl: string;
+  iconScale?: number;
+  downloadedAt: string;
+}

@@ -1,0 +1,156 @@
+import {Download, Heart} from 'lucide-react';
+import type {ModApp} from '../../shared/types.ts';
+import {formatDownloadCount, formatRelativeDate} from '../lib/format.ts';
+import {AppIcon} from './AppIcon.tsx';
+
+interface AppCardProps {
+  app: ModApp;
+  isFavorite: boolean;
+  onOpen: (app: ModApp) => void;
+  onDownload: (app: ModApp) => void;
+  onToggleFavorite: (appId: string) => void;
+}
+
+export function AppCard({
+  app,
+  isFavorite,
+  onOpen,
+  onDownload,
+  onToggleFavorite,
+}: AppCardProps) {
+  return (
+    <article
+      onClick={() => onOpen(app)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen(app);
+        }
+      }}
+      className="group relative flex flex-col justify-between rounded-2xl bg-[#13131C] p-5 border border-white/[0.06] hover:border-violet-500/35 hover:bg-[#171723] transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+    >
+      <div>
+        <div className="flex items-start gap-4">
+          <AppIcon
+            src={app.iconUrl}
+            name={app.name}
+            size="md"
+            scale={app.iconScale}
+            accentHue={app.accentHue}
+          />
+          <div className="min-w-0 flex-1 pt-0.5">
+            <h3 className="truncate font-semibold text-[15px] text-[#F4F3F8] group-hover:text-violet-200 transition-colors">
+              {app.name}
+            </h3>
+            <p className="mt-0.5 truncate text-xs text-zinc-400">
+              {app.category}
+            </p>
+            <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-zinc-500">
+              <span>v{app.version}</span>
+              <span aria-hidden="true">·</span>
+              <span>{app.fileSizeLabel}</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label={isFavorite ? `Remove ${app.name} from favorites` : `Save ${app.name} to favorites`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFavorite(app.id);
+            }}
+            className={`min-h-[38px] min-w-[38px] -mt-1 -mr-1.5 flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
+              isFavorite
+                ? 'text-violet-400 hover:bg-violet-500/15'
+                : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05]'
+            }`}
+          >
+            <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
+          </button>
+        </div>
+
+        <p className="mt-4 line-clamp-2 text-[13px] leading-relaxed text-zinc-400">
+          {app.modFeatures[0] || app.description}
+        </p>
+      </div>
+
+      <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+        <div className="flex items-center gap-1.5 text-xs text-zinc-500 font-mono tabular-nums">
+          <span>{formatDownloadCount(app.downloads)} dl</span>
+          <span aria-hidden="true">·</span>
+          <span>{formatRelativeDate(app.updatedAt)}</span>
+        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDownload(app);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600/90 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <Download className="h-3.5 w-3.5" />
+          APK
+        </button>
+      </div>
+    </article>
+  );
+}
+
+interface AppCompactRowProps {
+  index: number;
+  app: ModApp;
+  onOpen: (app: ModApp) => void;
+  onDownload: (app: ModApp) => void;
+}
+
+export function AppCompactRow({index, app, onOpen, onDownload}: AppCompactRowProps) {
+  return (
+    <div
+      onClick={() => onOpen(app)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen(app);
+        }
+      }}
+      className="group flex items-center gap-4 border-b border-white/[0.06] py-3.5 px-2 -mx-2 rounded-xl hover:bg-white/[0.03] transition-colors cursor-pointer"
+    >
+      <span className="w-6 shrink-0 font-mono text-xs tabular-nums text-zinc-500">
+        {String(index).padStart(2, '0')}
+      </span>
+      <AppIcon
+        src={app.iconUrl}
+        name={app.name}
+        size="sm"
+        scale={app.iconScale}
+        accentHue={app.accentHue}
+      />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-semibold text-[#F4F3F8] group-hover:text-violet-200 transition-colors">
+          {app.name}
+        </div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+          <span className="truncate">{app.category}</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono tabular-nums">v{app.version}</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono tabular-nums">{formatDownloadCount(app.downloads)} downloads</span>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onDownload(app);
+        }}
+        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/[0.1] px-3.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-violet-500/50 hover:bg-violet-500/10 hover:text-violet-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+      >
+        <Download className="h-3.5 w-3.5" />
+        Get
+      </button>
+    </div>
+  );
+}
