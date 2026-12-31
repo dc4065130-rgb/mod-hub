@@ -554,15 +554,6 @@ export default function App() {
         />
       )}
 
-      {/* Feature #3: Dismissible Telegram Join Popup */}
-      {showTgPopup && (
-        <TelegramPopupModal
-          telegramUrl={settings.telegramUrl}
-          telegramLabel={settings.telegramLabel}
-          onDismiss={handleDismissTgPopup}
-        />
-      )}
-
       {/* Non-intrusive Action Toast */}
       {toast && (
         <div

@@ -487,23 +487,6 @@ export function AdminPanel({
             </div>
           )}
 
-          <label className="flex items-start gap-3 rounded-xl bg-[#0D0D14] border border-white/[0.08] p-4 text-xs leading-relaxed text-zinc-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showTgPopup}
-              onChange={(e) => setShowTgPopup(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-violet-500"
-            />
-            <span>
-              <span className="block font-semibold text-white">
-                Show Telegram join popup for new visitors
-              </span>
-              <span className="block mt-0.5 text-zinc-400">
-                Displays a dismissible popup inviting first-time visitors to join your Telegram channel.
-              </span>
-            </span>
-          </label>
-
           <button
             type="button"
             disabled={authBusy}
