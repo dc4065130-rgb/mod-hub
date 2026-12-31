@@ -11,6 +11,7 @@
         "supportEmail": { "type": "string", "maxLength": 120 },
         "announcementText": { "type": "string", "maxLength": 300 },
         "legalNotice": { "type": "string", "maxLength": 800 },
+        "showTelegramPopup": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -199,6 +200,35 @@
         "role": { "type": "string", "enum": ["admin"] }
       },
       "required": ["uid", "role"]
+    },
+    "AppRating": {
+      "title": "AppRating",
+      "description": "A verified user's 1-5 star rating for an app (non-PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stars": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "appId", "stars", "updatedAt"]
+    },
+    "BrokenLinkReport": {
+      "title": "BrokenLinkReport",
+      "description": "Admin-reviewed report flagging a broken or outdated APK download link.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "note": { "type": "string", "maxLength": 400 },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "appId", "appName", "version", "note", "reporterId", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -209,6 +239,10 @@
     "/apps/{appId}": {
       "schema": { "$ref": "#/entities/ModApp" },
       "description": "Public MOD HUB APK catalog managed exclusively by admins."
+    },
+    "/apps/{appId}/ratings/{userId}": {
+      "schema": { "$ref": "#/entities/AppRating" },
+      "description": "Per-user 1-5 star ratings for an app (public aggregate read, owner write)."
     },
     "/updates/{updateId}": {
       "schema": { "$ref": "#/entities/UpdateNotification" },
@@ -221,6 +255,10 @@
     "/requests/{requestId}/private/{docId}": {
       "schema": { "$ref": "#/entities/RequestPrivateContact" },
       "description": "Isolated private contact info for a request (admin and author only)."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/BrokenLinkReport" },
+      "description": "Broken APK link reports submitted by verified users, readable and moderated only by admins."
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },

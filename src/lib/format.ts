@@ -87,3 +87,37 @@ export function triggerApkDownload(
   link.click();
   document.body.removeChild(link);
 }
+
+export function buildAppShareUrl(app: {id: string; slug?: string}): string {
+  const base =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://mod-hub-x4lu.onrender.com/';
+  const key = app.slug || app.id;
+  return `${base}?app=${encodeURIComponent(key)}`;
+}
+
+export function buildWhatsAppShareUrl(text: string, url: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`;
+}
+
+export function buildTelegramShareUrl(text: string, url: string): string {
+  return `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+}
+
+export function buildAppShareUrl(app: {id: string; slug?: string}): string {
+  const base =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://mod-hub-x4lu.onrender.com/';
+  const key = app.slug || app.id;
+  return `${base}?app=${encodeURIComponent(key)}`;
+}
+
+export function buildWhatsAppShareUrl(text: string, url: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`;
+}
+
+export function buildTelegramShareUrl(text: string, url: string): string {
+  return `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+}

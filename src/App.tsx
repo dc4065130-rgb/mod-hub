@@ -22,15 +22,21 @@ import {
   fetchStoreBootstrap,
   recordAppDownloadCount,
 } from './lib/firestoreStore.ts';
-import {safeExternalHref, triggerApkDownload} from './lib/format.ts';
+import {
+  buildAppShareUrl,
+  safeExternalHref,
+  triggerApkDownload,
+} from './lib/format.ts';
 import {
   appendDownloadHistory,
   clearDownloadHistory,
   readDownloadHistory,
   readFavorites,
   readLastSeenUpdateId,
+  readTelegramPopupDismissed,
   writeFavorites,
   writeLastSeenUpdateId,
+  writeTelegramPopupDismissed,
 } from './lib/localStore.ts';
 import {AdminPanel} from './components/AdminPanel.tsx';
 import {AppCard} from './components/AppCard.tsx';
@@ -39,6 +45,7 @@ import {HomeView} from './components/HomeView.tsx';
 import {LegalView} from './components/LegalView.tsx';
 import {LibraryView} from './components/LibraryView.tsx';
 import {RequestsView} from './components/RequestsView.tsx';
+import {TelegramPopupModal} from './components/TelegramPopupModal.tsx';
 import {UpdatesView} from './components/UpdatesView.tsx';
 
 type ViewKey =
@@ -92,6 +99,7 @@ export default function App() {
     readLastSeenUpdateId(),
   );
   const [toast, setToast] = useState<string>('');
+  const [showTgPopup, setShowTgPopup] = useState(false);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
@@ -126,6 +134,57 @@ export default function App() {
   useEffect(() => {
     void refreshStore();
   }, [refreshStore]);
+
+  // Deep-link support for shared URLs (?app=slug-or-id)
+  useEffect(() => {
+    if (loading || apps.length === 0) return;
+    const param = new URLSearchParams(window.location.search).get('app');
+    if (!param) return;
+    const found = apps.find((a) => a.slug === param || a.id === param);
+    if (found) {
+      setActiveAppId(found.id);
+      setView('detail');
+    }
+  }, [loading, apps]);
+
+  // One-time Telegram Join Popup controlled by Admin Settings
+  useEffect(() => {
+    if (loading) return;
+    if (settings.showTelegramPopup === false) return;
+    if (!safeExternalHref(settings.telegramUrl)) return;
+    if (readTelegramPopupDismissed()) return;
+    const timer = window.setTimeout(() => {
+      setShowTgPopup(true);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [loading, settings.showTelegramPopup, settings.telegramUrl]);
+
+  const handleDismissTgPopup = () => {
+    writeTelegramPopupDismissed();
+    setShowTgPopup(false);
+  };
+
+  const handleShareApp = useCallback(
+    async (app: ModApp) => {
+      const url = buildAppShareUrl(app);
+      const text = `Check out ${app.name} v${app.version} on MOD HUB`;
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({title: app.name, text, url});
+          return;
+        } catch {
+          // fall back to clipboard
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast(`Share link copied for ${app.name}`);
+      } catch {
+        showToast(url);
+      }
+    },
+    [showToast],
+  );
 
   const navigate = (nextView: ViewKey) => {
     setView(nextView);
@@ -280,6 +339,7 @@ export default function App() {
             onOpenApp={handleOpenApp}
             onDownloadApp={handleDownloadApp}
             onToggleFavorite={handleToggleFavorite}
+            onShare={(app) => void handleShareApp(app)}
             onNavigate={(next) => navigate(next)}
           />
         ) : view === 'categories' ? (
@@ -351,6 +411,7 @@ export default function App() {
                       onOpen={handleOpenApp}
                       onDownload={handleDownloadApp}
                       onToggleFavorite={handleToggleFavorite}
+                      onShare={(item) => void handleShareApp(item)}
                     />
                   ))}
               </div>
@@ -398,12 +459,15 @@ export default function App() {
             app={activeApp}
             allApps={apps}
             settings={settings}
+            user={user}
             favorites={favorites}
             isFavorite={favorites.includes(activeApp.id)}
             onBack={() => navigate('home')}
             onOpenApp={handleOpenApp}
             onDownload={handleDownloadApp}
             onToggleFavorite={handleToggleFavorite}
+            onShare={(item) => void handleShareApp(item)}
+            onToast={showToast}
           />
         ) : null}
       </main>
@@ -480,6 +544,24 @@ export default function App() {
           );
         })}
       </nav>
+
+      {/* Feature #3: Dismissible Telegram Join Popup */}
+      {showTgPopup && (
+        <TelegramPopupModal
+          telegramUrl={settings.telegramUrl}
+          telegramLabel={settings.telegramLabel}
+          onDismiss={handleDismissTgPopup}
+        />
+      )}
+
+      {/* Feature #3: Dismissible Telegram Join Popup */}
+      {showTgPopup && (
+        <TelegramPopupModal
+          telegramUrl={settings.telegramUrl}
+          telegramLabel={settings.telegramLabel}
+          onDismiss={handleDismissTgPopup}
+        />
+      )}
 
       {/* Non-intrusive Action Toast */}
       {toast && (

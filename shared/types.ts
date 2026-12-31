@@ -40,6 +40,7 @@ export interface ModApp {
   sha256: string;
   downloads: number;
   rating: number;
+  ratingCount?: number;
   isTrending: boolean;
   isFeatured: boolean;
   legalNote: string;
@@ -47,6 +48,27 @@ export interface ModApp {
   createdAt: string;
   updatedAt: string;
   versionHistory: VersionEntry[];
+}
+
+export interface AppRating {
+  userId: string;
+  appId: string;
+  stars: number;
+  updatedAt: string;
+}
+
+export type ReportStatus = 'open' | 'resolved';
+
+export interface BrokenLinkReport {
+  id: string;
+  appId: string;
+  appName: string;
+  version: string;
+  note: string;
+  reporterId: string;
+  status: ReportStatus;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'completed';
@@ -85,6 +107,7 @@ export interface StoreSettings {
   supportEmail: string;
   announcementText: string;
   legalNotice: string;
+  showTelegramPopup?: boolean;
 }
 
 export interface StoreStats {

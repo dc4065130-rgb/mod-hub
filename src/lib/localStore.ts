@@ -3,6 +3,8 @@ import type {LocalDownloadEntry, ModApp} from '../../shared/types.ts';
 const FAVORITES_KEY = 'modhub_favorites_v1';
 const HISTORY_KEY = 'modhub_download_history_v1';
 const SEEN_UPDATES_KEY = 'modhub_seen_updates_v1';
+const TELEGRAM_POPUP_KEY = 'modhub_tg_popup_dismissed_v1';
+const TELEGRAM_POPUP_KEY = 'modhub_tg_popup_dismissed_v1';
 
 export function readFavorites(): string[] {
   try {
@@ -75,6 +77,38 @@ export function readLastSeenUpdateId(): string {
 export function writeLastSeenUpdateId(id: string): void {
   try {
     localStorage.setItem(SEEN_UPDATES_KEY, id);
+  } catch {
+    // ignore
+  }
+}
+
+export function readTelegramPopupDismissed(): boolean {
+  try {
+    return localStorage.getItem(TELEGRAM_POPUP_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function writeTelegramPopupDismissed(): void {
+  try {
+    localStorage.setItem(TELEGRAM_POPUP_KEY, '1');
+  } catch {
+    // ignore
+  }
+}
+
+export function readTelegramPopupDismissed(): boolean {
+  try {
+    return localStorage.getItem(TELEGRAM_POPUP_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function writeTelegramPopupDismissed(): void {
+  try {
+    localStorage.setItem(TELEGRAM_POPUP_KEY, '1');
   } catch {
     // ignore
   }

@@ -5,6 +5,7 @@ import {
   Clock,
   Download,
   ExternalLink,
+  Flag,
   Image as ImageIcon,
   Lock,
   LogIn,
@@ -21,7 +22,9 @@ import {
   APP_CATEGORIES,
   type AppCategory,
   type AppRequest,
+  type BrokenLinkReport,
   type ModApp,
+  type ReportStatus,
   type RequestStatus,
   type StoreSettings,
 } from '../../shared/types.ts';
@@ -30,10 +33,13 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   adminCreateApp,
   adminDeleteApp,
+  adminDeleteReport,
   adminDeleteRequest,
+  adminListReports,
   adminListRequests,
   adminSaveSettings,
   adminUpdateApp,
+  adminUpdateReportStatus,
   adminUpdateRequest,
   checkIsAdminUser,
   compressImageToDataUrl,
@@ -50,7 +56,7 @@ interface AdminPanelProps {
   onDownloadApp: (app: ModApp) => void;
 }
 
-type AdminTab = 'apps' | 'upload' | 'requests' | 'settings';
+type AdminTab = 'apps' | 'upload' | 'requests' | 'reports' | 'settings';
 
 function formatReadableError(err: unknown, fallback: string): string {
   const raw = err instanceof Error ? err.message : fallback;
@@ -108,9 +114,10 @@ export function AdminPanel({
   const [savingApp, setSavingApp] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Admin Requests State
+  // Admin Requests & Broken Link Reports State
   const [adminRequests, setAdminRequests] = useState<AppRequest[]>([]);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [adminReports, setAdminReports] = useState<BrokenLinkReport[]>([]);
 
   // Settings State
   const [tgUrl, setTgUrl] = useState(settings.telegramUrl);
@@ -118,6 +125,7 @@ export function AdminPanel({
   const [supportEmail, setSupportEmail] = useState(settings.supportEmail);
   const [announcement, setAnnouncement] = useState(settings.announcementText);
   const [legalNotice, setLegalNotice] = useState(settings.legalNotice);
+  const [showTgPopup, setShowTgPopup] = useState(settings.showTelegramPopup !== false);
   const [savingSettings, setSavingSettings] = useState(false);
 
   useEffect(() => {
@@ -126,6 +134,7 @@ export function AdminPanel({
     setSupportEmail(settings.supportEmail);
     setAnnouncement(settings.announcementText);
     setLegalNotice(settings.legalNotice);
+    setShowTgPopup(settings.showTelegramPopup !== false);
   }, [settings]);
 
   useEffect(() => {
@@ -167,9 +176,19 @@ export function AdminPanel({
     }
   };
 
+  const fetchReports = async () => {
+    try {
+      const list = await adminListReports();
+      setAdminReports(list);
+    } catch (err) {
+      setErrorMsg(formatReadableError(err, 'Failed to load broken-link reports.'));
+    }
+  };
+
   useEffect(() => {
     if (isAdmin && user) {
       void fetchRequests();
+      void fetchReports();
     }
   }, [isAdmin, user]);
 
@@ -191,6 +210,7 @@ export function AdminPanel({
       await signOut(auth);
       setIsAdmin(false);
       setAdminRequests([]);
+      setAdminReports([]);
     } catch (err) {
       setErrorMsg(formatReadableError(err, 'Sign out failed.'));
     }
@@ -388,6 +408,30 @@ export function AdminPanel({
     }
   };
 
+  const handleUpdateReportStatus = async (id: string, status: ReportStatus) => {
+    if (!user || !isAdmin) return;
+    setErrorMsg('');
+    try {
+      await adminUpdateReportStatus(id, status);
+      setAdminReports((prev) =>
+        prev.map((r) => (r.id === id ? {...r, status} : r)),
+      );
+      setFeedback(`Report marked as ${status}.`);
+    } catch (err) {
+      setErrorMsg(formatReadableError(err, 'Failed to update report status.'));
+    }
+  };
+
+  const handleDeleteReport = async (id: string) => {
+    if (!user || !isAdmin) return;
+    try {
+      await adminDeleteReport(id);
+      setAdminReports((prev) => prev.filter((r) => r.id !== id));
+    } catch (err) {
+      setErrorMsg(formatReadableError(err, 'Failed to remove report.'));
+    }
+  };
+
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
     if (!user || !isAdmin) return;
@@ -402,6 +446,7 @@ export function AdminPanel({
         supportEmail,
         announcementText: announcement,
         legalNotice,
+        showTelegramPopup: showTgPopup,
       });
       await onDataChanged();
       setFeedback('Store and Telegram settings saved permanently.');
@@ -441,6 +486,23 @@ export function AdminPanel({
               {authError}
             </div>
           )}
+
+          <label className="flex items-start gap-3 rounded-xl bg-[#0D0D14] border border-white/[0.08] p-4 text-xs leading-relaxed text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showTgPopup}
+              onChange={(e) => setShowTgPopup(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-violet-500"
+            />
+            <span>
+              <span className="block font-semibold text-white">
+                Show Telegram join popup for new visitors
+              </span>
+              <span className="block mt-0.5 text-zinc-400">
+                Displays a dismissible popup inviting first-time visitors to join your Telegram channel.
+              </span>
+            </span>
+          </label>
 
           <button
             type="button"
@@ -484,6 +546,7 @@ export function AdminPanel({
   }
 
   const pendingCount = adminRequests.filter((r) => r.status === 'pending').length;
+  const openReportsCount = adminReports.filter((r) => r.status === 'open').length;
   const previewIcon = iconDataUrl || iconUrlInput.trim();
 
   return (
@@ -531,6 +594,7 @@ export function AdminPanel({
             ['apps', `Manage apps (${apps.length})`, null],
             ['upload', editingId ? 'Edit app' : 'Add App', Plus],
             ['requests', `Requests (${pendingCount} pending)`, null],
+            ['reports', `Reports (${openReportsCount} open)`, Flag],
             ['settings', 'Settings', Settings],
           ] as const
         ).map(([key, label, Icon]) => (
@@ -1104,7 +1168,104 @@ export function AdminPanel({
         </div>
       )}
 
-      {/* TAB 4: SETTINGS & TELEGRAM */}
+      {/* TAB 4: BROKEN LINK REPORTS */}
+      {tab === 'reports' && (
+        <div className="space-y-4">
+          {adminReports.length === 0 ? (
+            <div className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-10 text-center text-sm text-zinc-400">
+              No broken-link reports yet.
+            </div>
+          ) : (
+            adminReports.map((rpt) => {
+              const matched = apps.find((a) => a.id === rpt.appId);
+              const isOpen = rpt.status === 'open';
+              return (
+                <div
+                  key={rpt.id}
+                  className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-5 space-y-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-white">
+                        {rpt.appName}{' '}
+                        {rpt.version && (
+                          <span className="font-mono text-xs text-zinc-400">
+                            v{rpt.version}
+                          </span>
+                        )}
+                      </h3>
+                      <div className="mt-0.5 text-xs text-zinc-500">
+                        Reported {formatShortDate(rpt.createdAt)}
+                        {!matched ? ' · App deleted' : ''}
+                      </div>
+                    </div>
+                    <span
+                      className={`text-xs font-medium capitalize ${
+                        isOpen ? 'text-amber-300' : 'text-emerald-300'
+                      }`}
+                    >
+                      {rpt.status}
+                    </span>
+                  </div>
+
+                  {rpt.note && (
+                    <p className="text-sm text-zinc-300">{rpt.note}</p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {matched && (
+                      <button
+                        type="button"
+                        onClick={() => startEditApp(matched)}
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-1.5 text-xs font-medium text-violet-200 hover:bg-violet-500/15 cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit app
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleUpdateReportStatus(
+                          rpt.id,
+                          isOpen ? 'resolved' : 'open',
+                        )
+                      }
+                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                        isOpen
+                          ? 'bg-emerald-600/20 text-emerald-200 hover:bg-emerald-600/35'
+                          : 'bg-amber-600/20 text-amber-200 hover:bg-amber-600/35'
+                      }`}
+                    >
+                      {isOpen ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Mark resolved
+                        </>
+                      ) : (
+                        <>
+                          <Clock className="h-3.5 w-3.5" />
+                          Reopen
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteReport(rpt.id)}
+                      className="ml-auto inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-1.5 text-xs text-zinc-400 hover:text-rose-300 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* TAB 5: SETTINGS & TELEGRAM */}
       {tab === 'settings' && (
         <form
           onSubmit={handleSaveSettings}
@@ -1179,6 +1340,23 @@ export function AdminPanel({
               className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
             />
           </div>
+
+          <label className="flex items-start gap-3 rounded-xl bg-[#0D0D14] border border-white/[0.08] p-4 text-xs leading-relaxed text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showTgPopup}
+              onChange={(e) => setShowTgPopup(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-violet-500"
+            />
+            <span>
+              <span className="block font-semibold text-white">
+                Show Telegram join popup for new visitors
+              </span>
+              <span className="block mt-0.5 text-zinc-400">
+                Displays a dismissible popup inviting first-time visitors to join your Telegram channel.
+              </span>
+            </span>
+          </label>
 
           <button
             type="submit"

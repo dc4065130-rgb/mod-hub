@@ -68,7 +68,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'storeName', 'telegramUrl', 'telegramLabel',
-          'supportEmail', 'announcementText', 'legalNotice', 'updatedAt'
+          'supportEmail', 'announcementText', 'legalNotice', 'showTelegramPopup', 'updatedAt'
         ]) &&
         data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 80 &&
         isSafeHttpOrEmpty(data.telegramUrl, 300) &&
@@ -76,6 +76,7 @@ service cloud.firestore {
         data.supportEmail is string && data.supportEmail.size() <= 120 &&
         data.announcementText is string && data.announcementText.size() <= 300 &&
         data.legalNotice is string && data.legalNotice.size() <= 800 &&
+        (!('showTelegramPopup' in data) || data.showTelegramPopup is bool) &&
         data.updatedAt is timestamp;
     }
 
@@ -183,6 +184,64 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidRating(data) {
+      return data.keys().hasAll(['userId', 'appId', 'stars', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'appId', 'stars', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        isValidId(data.appId) &&
+        data.stars is number && data.stars >= 1 && data.stars <= 5 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBrokenLinkReport(data) {
+      return data.keys().hasAll([
+          'id', 'appId', 'appName', 'version', 'note',
+          'reporterId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'appId', 'appName', 'version', 'note',
+          'reporterId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.appId) &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80 &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        data.note is string && data.note.size() <= 400 &&
+        isValidId(data.reporterId) &&
+        data.status in ['open', 'resolved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRating(data) {
+      return data.keys().hasAll(['userId', 'appId', 'stars', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'appId', 'stars', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        isValidId(data.appId) &&
+        data.stars is number && data.stars >= 1 && data.stars <= 5 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBrokenLinkReport(data) {
+      return data.keys().hasAll([
+          'id', 'appId', 'appName', 'version', 'note',
+          'reporterId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'appId', 'appName', 'version', 'note',
+          'reporterId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.appId) &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80 &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        data.note is string && data.note.size() <= 400 &&
+        isValidId(data.reporterId) &&
+        data.status in ['open', 'resolved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // ── /settings/{settingId} ──────────────────────────────────────────────
     match /settings/{settingId} {
       allow get: if isValidId(settingId) && settingId == 'public';
@@ -200,7 +259,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'storeName', 'telegramUrl', 'telegramLabel',
-          'supportEmail', 'announcementText', 'legalNotice', 'updatedAt'
+          'supportEmail', 'announcementText', 'legalNotice', 'showTelegramPopup', 'updatedAt'
         ]) &&
         isAdmin();
       allow delete: if isVerified() && isValidId(settingId) && isAdmin();
@@ -245,6 +304,31 @@ service cloud.firestore {
           )
         );
       allow delete: if isVerified() && isValidId(appId) && isAdmin();
+
+      // Per-user 1-5 star ratings (non-PII, public aggregate read, verified owner write)
+      match /ratings/{userId} {
+        allow get: if isValidId(appId) && isValidId(userId);
+        allow list: if request.query.limit <= 200;
+        allow create: if isVerified() &&
+          isValidId(appId) &&
+          isValidId(userId) &&
+          userId == request.auth.uid &&
+          isValidRating(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().appId == appId &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/apps/$(appId));
+        allow update: if isVerified() &&
+          isValidId(appId) &&
+          isValidId(userId) &&
+          userId == request.auth.uid &&
+          isValidRating(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().appId == existing().appId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['stars', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(appId) && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      }
     }
 
     // ── /updates/{updateId} ────────────────────────────────────────────────
@@ -323,6 +407,58 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isVerified() && isValidId(requestId) && isValidId(docId) && docId == 'contact' && isAdmin();
       }
+    }
+
+    // ── /reports/{reportId} ────────────────────────────────────────────────
+    match /reports/{reportId} {
+      allow get: if isVerified() && isValidId(reportId) && isAdmin();
+      allow list: if isVerified() && isAdmin();
+      allow create: if isVerified() &&
+        isValidId(reportId) &&
+        isValidBrokenLinkReport(incoming()) &&
+        incoming().id == reportId &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/apps/$(incoming().appId));
+      allow update: if isVerified() &&
+        isValidId(reportId) &&
+        isValidBrokenLinkReport(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().appId == existing().appId &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(reportId) && isAdmin();
+    }
+
+    // ── /reports/{reportId} ────────────────────────────────────────────────
+    match /reports/{reportId} {
+      allow get: if isVerified() && isValidId(reportId) && isAdmin();
+      allow list: if isVerified() && isAdmin();
+      allow create: if isVerified() &&
+        isValidId(reportId) &&
+        isValidBrokenLinkReport(incoming()) &&
+        incoming().id == reportId &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/apps/$(incoming().appId));
+      allow update: if isVerified() &&
+        isValidId(reportId) &&
+        isValidBrokenLinkReport(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().appId == existing().appId &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(reportId) && isAdmin();
     }
 
     // ── /admins/{uid} ──────────────────────────────────────────────────────

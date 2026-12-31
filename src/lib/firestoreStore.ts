@@ -20,7 +20,9 @@ import {
   type AppCategory,
   type AppRequest,
   type BootstrapPayload,
+  type BrokenLinkReport,
   type ModApp,
+  type ReportStatus,
   type RequestStatus,
   type StoreSettings,
   type UpdateNotification,
@@ -39,6 +41,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
     'All hosted packages are community-verified open-source, homebrew, or developer-authorized builds.',
   legalNotice:
     'MOD HUB exclusively distributes legally shareable Android APK files (open-source, homebrew, creative-commons, and developer-authorized modifications). We never host pirated software, cracked paid licenses, or copyrighted material without authorization.',
+  showTelegramPopup: true,
 };
 
 function toIsoString(val: unknown): string {
@@ -248,6 +251,8 @@ export async function fetchStoreBootstrap(): Promise<BootstrapPayload> {
           d.announcementText || DEFAULT_STORE_SETTINGS.announcementText,
         ),
         legalNotice: String(d.legalNotice || DEFAULT_STORE_SETTINGS.legalNotice),
+        showTelegramPopup:
+          typeof d.showTelegramPopup === 'boolean' ? d.showTelegramPopup : true,
       };
     }
   } catch (err) {
@@ -762,6 +767,8 @@ export async function adminSaveSettings(
     legalNotice: (next.legalNotice ?? DEFAULT_STORE_SETTINGS.legalNotice)
       .trim()
       .slice(0, 800),
+    showTelegramPopup:
+      typeof next.showTelegramPopup === 'boolean' ? next.showTelegramPopup : true,
   };
   try {
     await setDoc(doc(db, 'settings', 'public'), {
@@ -772,4 +779,142 @@ export async function adminSaveSettings(
     handleFirestoreError(err, OperationType.WRITE, 'settings/public');
   }
   return merged;
+}
+
+// ── Star Ratings (/apps/{appId}/ratings/{userId}) ───────────────────────────
+
+export interface AppRatingsSummary {
+  average: number;
+  count: number;
+  userStars: number;
+}
+
+export async function fetchAppRatings(
+  appId: string,
+  user: User | null,
+): Promise<AppRatingsSummary> {
+  const path = `apps/${appId}/ratings`;
+  try {
+    const q = query(collection(db, 'apps', appId, 'ratings'), limit(200));
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      return {average: 0, count: 0, userStars: 0};
+    }
+    let total = 0;
+    let userStars = 0;
+    for (const d of snap.docs) {
+      const stars = Number(d.data().stars || 0);
+      total += stars;
+      if (user && d.id === user.uid) {
+        userStars = stars;
+      }
+    }
+    return {
+      average: Number((total / snap.size).toFixed(1)),
+      count: snap.size,
+      userStars,
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function submitAppRating(
+  appId: string,
+  user: User,
+  stars: number,
+): Promise<void> {
+  const clamped = Math.max(1, Math.min(5, Math.round(stars)));
+  const path = `apps/${appId}/ratings/${user.uid}`;
+  try {
+    await setDoc(doc(db, 'apps', appId, 'ratings', user.uid), {
+      userId: user.uid,
+      appId,
+      stars: clamped,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+// ── Broken Link Reports (/reports/{reportId}) ───────────────────────────────
+
+function normalizeReportDoc(
+  id: string,
+  data: Record<string, unknown>,
+): BrokenLinkReport {
+  return {
+    id,
+    appId: String(data.appId || ''),
+    appName: String(data.appName || ''),
+    version: String(data.version || ''),
+    note: String(data.note || ''),
+    reporterId: String(data.reporterId || ''),
+    status: data.status === 'resolved' ? 'resolved' : 'open',
+    createdAt: toIsoString(data.createdAt),
+    updatedAt: toIsoString(data.updatedAt),
+  };
+}
+
+export async function submitBrokenLinkReport(
+  user: User,
+  app: ModApp,
+  note: string,
+): Promise<void> {
+  const id = makeSafeId('rpt');
+  const path = `reports/${id}`;
+  try {
+    await setDoc(doc(db, 'reports', id), {
+      id,
+      appId: app.id,
+      appName: app.name.slice(0, 80),
+      version: app.version.slice(0, 32),
+      note: note.trim().slice(0, 400),
+      reporterId: user.uid,
+      status: 'open',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function adminListReports(): Promise<BrokenLinkReport[]> {
+  try {
+    const q = query(
+      collection(db, 'reports'),
+      orderBy('createdAt', 'desc'),
+      limit(100),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => normalizeReportDoc(d.id, d.data()));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'reports');
+  }
+}
+
+export async function adminUpdateReportStatus(
+  id: string,
+  status: ReportStatus,
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'reports', id), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `reports/${id}`);
+  }
+}
+
+export async function adminDeleteReport(id: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'reports', id));
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `reports/${id}`);
+  }
 }

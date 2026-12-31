@@ -1,6 +1,9 @@
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {
   ArrowRight,
+  Bell,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Search,
   Send,
@@ -36,6 +39,7 @@ interface HomeViewProps {
   onOpenApp: (app: ModApp) => void;
   onDownloadApp: (app: ModApp) => void;
   onToggleFavorite: (appId: string) => void;
+  onShare?: (app: ModApp) => void;
   onNavigate: (view: 'updates' | 'requests' | 'legal' | 'categories' | 'admin') => void;
 }
 
@@ -52,15 +56,32 @@ export function HomeView({
   onOpenApp,
   onDownloadApp,
   onToggleFavorite,
+  onShare,
   onNavigate,
 }: HomeViewProps) {
   const [sortBy, setSortBy] = useState<'latest' | 'popular' | 'updated'>('latest');
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [slideIdx, setSlideIdx] = useState(0);
 
-  const featuredApp = useMemo(
-    () => apps.find((a) => a.isFeatured) || apps[0] || null,
-    [apps],
-  );
+  const featuredSlides = useMemo(() => {
+    const picked = [
+      ...apps.filter((a) => a.isFeatured),
+      ...apps.filter((a) => !a.isFeatured && a.isTrending),
+      ...apps.filter((a) => !a.isFeatured && !a.isTrending),
+    ];
+    return picked.slice(0, 4);
+  }, [apps]);
+
+  const featuredApp = featuredSlides[slideIdx % Math.max(1, featuredSlides.length)] || null;
+  const latestUpdate = updates[0] || null;
+
+  useEffect(() => {
+    if (featuredSlides.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % featuredSlides.length);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [featuredSlides.length]);
 
   const trendingApps = useMemo(() => {
     const picked = apps.filter((a) => a.isTrending);
@@ -119,7 +140,39 @@ export function HomeView({
   const isFiltering = Boolean(searchQuery.trim()) || selectedCategory !== 'All';
 
   return (
-    <div className="space-y-16 animate-enter">
+    <div className="space-y-12 animate-enter">
+      {/* Feature #5: Top New Update Highlight Strip */}
+      {latestUpdate && !isFiltering && (
+        <button
+          type="button"
+          onClick={() => {
+            const target = apps.find((a) => a.id === latestUpdate.appId);
+            if (target) onOpenApp(target);
+            else onNavigate('updates');
+          }}
+          className="w-full rounded-2xl bg-violet-600/15 border border-violet-500/35 px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-violet-600/20 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-600/30 text-violet-200">
+              <Bell className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold text-violet-300">
+                {latestUpdate.type === 'new' ? 'New release added' : 'New update available'}
+              </div>
+              <div className="truncate text-xs sm:text-sm font-medium text-white">
+                {latestUpdate.appName}{' '}
+                <span className="font-mono text-violet-200">v{latestUpdate.version}</span>
+                <span className="hidden sm:inline text-zinc-400">
+                  {' '}· {formatRelativeDate(latestUpdate.date)}
+                </span>
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-violet-300" />
+        </button>
+      )}
+
       {/* Hero Showcase */}
       <section className="relative overflow-hidden rounded-3xl bg-[#0F0F17] border border-white/[0.07]">
         {!heroImgFailed && (
@@ -191,35 +244,90 @@ export function HomeView({
             </div>
           </div>
 
-          {/* Quiet Editorial Featured Spec */}
+          {/* Feature #4: Featured Banner Slider Carousel */}
           {featuredApp && (
             <div className="lg:col-span-4 lg:flex lg:justify-end">
-              <button
-                type="button"
-                onClick={() => onOpenApp(featuredApp)}
-                className="w-full max-w-xs text-left rounded-2xl bg-[#13131C]/85 backdrop-blur-md p-5 border border-white/[0.09] hover:border-violet-500/40 transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-3.5">
-                  <AppIcon
-                    src={featuredApp.iconUrl}
-                    name={featuredApp.name}
-                    size="md"
-                    scale={featuredApp.iconScale}
-                    accentHue={featuredApp.accentHue}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-medium text-violet-300">
-                      Featured release
-                    </div>
-                    <div className="truncate font-semibold text-sm text-white">
-                      {featuredApp.name}
-                    </div>
-                    <div className="mt-0.5 text-xs font-mono tabular-nums text-zinc-400">
-                      v{featuredApp.version} · {featuredApp.fileSizeLabel}
+              <div className="w-full max-w-xs space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenApp(featuredApp)}
+                  className="w-full text-left rounded-2xl bg-[#13131C]/90 backdrop-blur-md p-5 border border-white/[0.1] hover:border-violet-500/50 transition-all cursor-pointer space-y-3"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <AppIcon
+                      src={featuredApp.iconUrl}
+                      name={featuredApp.name}
+                      size="md"
+                      scale={featuredApp.iconScale}
+                      accentHue={featuredApp.accentHue}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11px] font-medium text-violet-300">
+                        {featuredApp.isFeatured
+                          ? 'Featured release'
+                          : featuredApp.isTrending
+                            ? 'Trending now'
+                            : 'Spotlight'}
+                      </div>
+                      <div className="truncate font-semibold text-sm text-white">
+                        {featuredApp.name}
+                      </div>
+                      <div className="mt-0.5 text-xs font-mono tabular-nums text-zinc-400">
+                        v{featuredApp.version} · {featuredApp.fileSizeLabel}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </button>
+                  <p className="line-clamp-2 text-xs leading-relaxed text-zinc-400">
+                    {featuredApp.modFeatures[0] || featuredApp.description}
+                  </p>
+                </button>
+
+                {featuredSlides.length > 1 && (
+                  <div className="flex items-center justify-between px-1">
+                    <div className="flex items-center gap-1.5">
+                      {featuredSlides.map((slide, i) => (
+                        <button
+                          key={slide.id}
+                          type="button"
+                          aria-label={`Show slide ${i + 1}`}
+                          onClick={() => setSlideIdx(i)}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            i === slideIdx % featuredSlides.length
+                              ? 'w-6 bg-violet-400'
+                              : 'w-1.5 bg-zinc-600 hover:bg-zinc-400'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label="Previous featured app"
+                        onClick={() =>
+                          setSlideIdx(
+                            (prev) =>
+                              (prev - 1 + featuredSlides.length) %
+                              featuredSlides.length,
+                          )
+                        }
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#13131C]/80 border border-white/[0.1] text-zinc-300 hover:text-white cursor-pointer"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next featured app"
+                        onClick={() =>
+                          setSlideIdx((prev) => (prev + 1) % featuredSlides.length)
+                        }
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#13131C]/80 border border-white/[0.1] text-zinc-300 hover:text-white cursor-pointer"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -329,6 +437,7 @@ export function HomeView({
                 onOpen={onOpenApp}
                 onDownload={onDownloadApp}
                 onToggleFavorite={onToggleFavorite}
+                onShare={onShare}
               />
             ))}
           </div>
@@ -410,6 +519,7 @@ export function HomeView({
                 onOpen={onOpenApp}
                 onDownload={onDownloadApp}
                 onToggleFavorite={onToggleFavorite}
+                onShare={onShare}
               />
             ))}
           </div>

@@ -1,4 +1,4 @@
-import {Download, Heart} from 'lucide-react';
+import {Download, Heart, Share2} from 'lucide-react';
 import type {ModApp} from '../../shared/types.ts';
 import {formatDownloadCount, formatRelativeDate} from '../lib/format.ts';
 import {AppIcon} from './AppIcon.tsx';
@@ -9,6 +9,7 @@ interface AppCardProps {
   onOpen: (app: ModApp) => void;
   onDownload: (app: ModApp) => void;
   onToggleFavorite: (appId: string) => void;
+  onShare?: (app: ModApp) => void;
 }
 
 export function AppCard({
@@ -17,6 +18,7 @@ export function AppCard({
   onOpen,
   onDownload,
   onToggleFavorite,
+  onShare,
 }: AppCardProps) {
   return (
     <article
@@ -53,21 +55,36 @@ export function AppCard({
               <span>{app.fileSizeLabel}</span>
             </div>
           </div>
-          <button
-            type="button"
-            aria-label={isFavorite ? `Remove ${app.name} from favorites` : `Save ${app.name} to favorites`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavorite(app.id);
-            }}
-            className={`min-h-[38px] min-w-[38px] -mt-1 -mr-1.5 flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
-              isFavorite
-                ? 'text-violet-400 hover:bg-violet-500/15'
-                : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05]'
-            }`}
-          >
-            <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
-          </button>
+          <div className="flex items-center -mt-1 -mr-1.5 shrink-0">
+            {onShare && (
+              <button
+                type="button"
+                aria-label={`Share ${app.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onShare(app);
+                }}
+                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-zinc-500 hover:text-violet-300 hover:bg-violet-500/10 transition-colors cursor-pointer"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label={isFavorite ? `Remove ${app.name} from favorites` : `Save ${app.name} to favorites`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleFavorite(app.id);
+              }}
+              className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
+                isFavorite
+                  ? 'text-violet-400 hover:bg-violet-500/15'
+                  : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05]'
+              }`}
+            >
+              <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
+            </button>
+          </div>
         </div>
 
         <p className="mt-4 line-clamp-2 text-[13px] leading-relaxed text-zinc-400">
