@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Global MOD HUB storefront settings including the official Telegram channel link and legal disclaimer.",
+      "type": "object",
+      "properties": {
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "telegramUrl": { "type": "string", "maxLength": 300 },
+        "telegramLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "supportEmail": { "type": "string", "maxLength": 120 },
+        "announcementText": { "type": "string", "maxLength": 300 },
+        "legalNotice": { "type": "string", "maxLength": 800 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "storeName",
+        "telegramUrl",
+        "telegramLabel",
+        "supportEmail",
+        "announcementText",
+        "legalNotice",
+        "updatedAt"
+      ]
+    },
+    "ModApp": {
+      "title": "ModApp",
+      "description": "A published, legally distributable Android APK package stored permanently in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "packageName": { "type": "string", "maxLength": 120 },
+        "developer": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Games MOD APK",
+            "Social Media Apps",
+            "Entertainment Apps",
+            "Premium Apps",
+            "Tools & Utilities",
+            "New MOD APK"
+          ]
+        },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "minAndroid": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "fileSizeBytes": { "type": "number" },
+        "fileSizeLabel": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2500 },
+        "modFeatures": { "type": "array" },
+        "changelog": { "type": "string", "maxLength": 800 },
+        "iconUrl": { "type": "string", "maxLength": 180000 },
+        "iconScale": { "type": "number" },
+        "accentHue": { "type": "string", "maxLength": 24 },
+        "screenshots": { "type": "array" },
+        "apkFileName": { "type": "string", "maxLength": 160 },
+        "apkStoredName": { "type": "string", "maxLength": 160 },
+        "apkDownloadUrl": { "type": "string", "maxLength": 1000 },
+        "sha256": { "type": "string", "maxLength": 128 },
+        "downloads": { "type": "number" },
+        "rating": { "type": "number" },
+        "isTrending": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "legalNote": { "type": "string", "maxLength": 300 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "versionHistory": { "type": "array" }
+      },
+      "required": [
+        "id",
+        "slug",
+        "name",
+        "packageName",
+        "developer",
+        "category",
+        "version",
+        "minAndroid",
+        "fileSizeBytes",
+        "fileSizeLabel",
+        "description",
+        "modFeatures",
+        "changelog",
+        "iconUrl",
+        "screenshots",
+        "apkFileName",
+        "apkStoredName",
+        "apkDownloadUrl",
+        "sha256",
+        "downloads",
+        "rating",
+        "isTrending",
+        "isFeatured",
+        "legalNote",
+        "ownerId",
+        "createdAt",
+        "updatedAt",
+        "versionHistory"
+      ]
+    },
+    "UpdateNotification": {
+      "title": "UpdateNotification",
+      "description": "Public feed item published automatically whenever a new APK is added or updated.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "appIcon": { "type": "string", "maxLength": 180000 },
+        "iconScale": { "type": "number" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Games MOD APK",
+            "Social Media Apps",
+            "Entertainment Apps",
+            "Premium Apps",
+            "Tools & Utilities",
+            "New MOD APK"
+          ]
+        },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "type": { "type": "string", "enum": ["new", "update"] },
+        "summary": { "type": "string", "maxLength": 800 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "appId",
+        "appName",
+        "appIcon",
+        "category",
+        "version",
+        "type",
+        "summary",
+        "ownerId",
+        "createdAt"
+      ]
+    },
+    "AppRequest": {
+      "title": "AppRequest",
+      "description": "Public non-PII community request entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Games MOD APK",
+            "Social Media Apps",
+            "Entertainment Apps",
+            "Premium Apps",
+            "Tools & Utilities",
+            "New MOD APK"
+          ]
+        },
+        "requestedVersion": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "details": { "type": "string", "minLength": 8, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "completed"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "authorId",
+        "appName",
+        "category",
+        "requestedVersion",
+        "details",
+        "status",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RequestPrivateContact": {
+      "title": "RequestPrivateContact",
+      "description": "Isolated private PII contact handle for an app request, readable only by the requester and admins.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contactHandle": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "contactHandle", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Admin role assignment document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["uid", "role"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Global storefront configuration (settings/public)."
+    },
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/ModApp" },
+      "description": "Public MOD HUB APK catalog managed exclusively by admins."
+    },
+    "/updates/{updateId}": {
+      "schema": { "$ref": "#/entities/UpdateNotification" },
+      "description": "Public changelog and new-release notifications linked to apps."
+    },
+    "/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/AppRequest" },
+      "description": "Public non-PII app request queue."
+    },
+    "/requests/{requestId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/RequestPrivateContact" },
+      "description": "Isolated private contact info for a request (admin and author only)."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Server-managed admin registry keyed by UID."
+    }
+  }
+}

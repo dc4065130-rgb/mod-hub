@@ -293,31 +293,33 @@ export function AppDetailView({
                 <dt className="text-zinc-400">Compatibility</dt>
                 <dd className="text-white">{app.minAndroid}</dd>
               </div>
-              <div className="py-2.5 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-zinc-400">SHA-256 checksum</dt>
-                  <button
-                    type="button"
-                    onClick={handleCopyHash}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
-                  >
-                    {copiedHash ? (
-                      <>
-                        <Check className="h-3 w-3" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        Copy
-                      </>
-                    )}
-                  </button>
+              {app.sha256 && (
+                <div className="py-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-zinc-400">SHA-256 checksum</dt>
+                    <button
+                      type="button"
+                      onClick={handleCopyHash}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
+                    >
+                      {copiedHash ? (
+                        <>
+                          <Check className="h-3 w-3" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <dd className="font-mono text-[10px] leading-relaxed text-zinc-500 break-all">
+                    {app.sha256}
+                  </dd>
                 </div>
-                <dd className="font-mono text-[10px] leading-relaxed text-zinc-500 break-all">
-                  {app.sha256}
-                </dd>
-              </div>
+              )}
             </dl>
 
             <div className="rounded-xl bg-[#0D0D14] p-3.5 text-xs leading-relaxed text-zinc-400 flex items-start gap-2.5">

@@ -1,0 +1,334 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Global Primitives ──────────────────────────────────────────────────
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'dc8128881660@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Games MOD APK',
+        'Social Media Apps',
+        'Entertainment Apps',
+        'Premium Apps',
+        'Tools & Utilities',
+        'New MOD APK'
+      ];
+    }
+
+    function isSafeUrlOrEmpty(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val.size() == 0 ||
+        val.matches('^https?://[^\\s]+$') ||
+        val.matches('^data:image/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$')
+      );
+    }
+
+    function isSafeHttpOrEmpty(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val.size() == 0 || val.matches('^https?://[^\\s]+$')
+      );
+    }
+
+    // ── Entity Validation Blueprints ───────────────────────────────────────
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll([
+          'storeName', 'telegramUrl', 'telegramLabel',
+          'supportEmail', 'announcementText', 'legalNotice', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'storeName', 'telegramUrl', 'telegramLabel',
+          'supportEmail', 'announcementText', 'legalNotice', 'updatedAt'
+        ]) &&
+        data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 80 &&
+        isSafeHttpOrEmpty(data.telegramUrl, 300) &&
+        data.telegramLabel is string && data.telegramLabel.size() >= 1 && data.telegramLabel.size() <= 80 &&
+        data.supportEmail is string && data.supportEmail.size() <= 120 &&
+        data.announcementText is string && data.announcementText.size() <= 300 &&
+        data.legalNotice is string && data.legalNotice.size() <= 800 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidModApp(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'name', 'packageName', 'developer', 'category',
+          'version', 'minAndroid', 'fileSizeBytes', 'fileSizeLabel',
+          'description', 'modFeatures', 'changelog', 'iconUrl',
+          'screenshots', 'apkFileName', 'apkStoredName', 'apkDownloadUrl',
+          'sha256', 'downloads', 'rating', 'isTrending', 'isFeatured',
+          'legalNote', 'ownerId', 'createdAt', 'updatedAt', 'versionHistory'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'name', 'packageName', 'developer', 'category',
+          'version', 'minAndroid', 'fileSizeBytes', 'fileSizeLabel',
+          'description', 'modFeatures', 'changelog', 'iconUrl', 'iconScale',
+          'accentHue', 'screenshots', 'apkFileName', 'apkStoredName',
+          'apkDownloadUrl', 'sha256', 'downloads', 'rating', 'isTrending',
+          'isFeatured', 'legalNote', 'ownerId', 'createdAt', 'updatedAt',
+          'versionHistory'
+        ]) &&
+        isValidId(data.id) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 120 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.packageName is string && data.packageName.size() <= 120 &&
+        data.developer is string && data.developer.size() >= 1 && data.developer.size() <= 80 &&
+        isValidCategory(data.category) &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        data.minAndroid is string && data.minAndroid.size() >= 1 && data.minAndroid.size() <= 40 &&
+        data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 2147483648 &&
+        data.fileSizeLabel is string && data.fileSizeLabel.size() >= 1 && data.fileSizeLabel.size() <= 32 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 2500 &&
+        data.modFeatures is list && data.modFeatures.size() <= 12 &&
+        (data.modFeatures.size() == 0 || (data.modFeatures[0] is string && data.modFeatures[0].size() <= 160)) &&
+        data.changelog is string && data.changelog.size() <= 800 &&
+        isSafeUrlOrEmpty(data.iconUrl, 180000) &&
+        (!('iconScale' in data) || (data.iconScale is number && data.iconScale >= 0.5 && data.iconScale <= 3)) &&
+        (!('accentHue' in data) || (data.accentHue is string && data.accentHue.size() <= 24)) &&
+        data.screenshots is list && data.screenshots.size() <= 6 &&
+        (data.screenshots.size() == 0 || (data.screenshots[0] is string && data.screenshots[0].size() <= 180000)) &&
+        data.apkFileName is string && data.apkFileName.size() <= 160 &&
+        data.apkStoredName is string && data.apkStoredName.size() <= 160 &&
+        isSafeHttpOrEmpty(data.apkDownloadUrl, 1000) &&
+        data.sha256 is string && data.sha256.size() <= 128 &&
+        data.downloads is number && data.downloads >= 0 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.isTrending is bool &&
+        data.isFeatured is bool &&
+        data.legalNote is string && data.legalNote.size() <= 300 &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.versionHistory is list && data.versionHistory.size() <= 15 &&
+        (data.versionHistory.size() == 0 || data.versionHistory[0] is map);
+    }
+
+    function isValidUpdate(data) {
+      return data.keys().hasAll([
+          'id', 'appId', 'appName', 'appIcon', 'category',
+          'version', 'type', 'summary', 'ownerId', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'appId', 'appName', 'appIcon', 'iconScale', 'category',
+          'version', 'type', 'summary', 'ownerId', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.appId) &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80 &&
+        isSafeUrlOrEmpty(data.appIcon, 180000) &&
+        (!('iconScale' in data) || (data.iconScale is number && data.iconScale >= 0.5 && data.iconScale <= 3)) &&
+        isValidCategory(data.category) &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        data.type in ['new', 'update'] &&
+        data.summary is string && data.summary.size() <= 800 &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppRequest(data) {
+      return data.keys().hasAll([
+          'id', 'authorId', 'appName', 'category', 'requestedVersion',
+          'details', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'authorId', 'appName', 'category', 'requestedVersion',
+          'details', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.authorId) &&
+        data.appName is string && data.appName.size() >= 2 && data.appName.size() <= 100 &&
+        isValidCategory(data.category) &&
+        data.requestedVersion is string && data.requestedVersion.size() >= 1 && data.requestedVersion.size() <= 40 &&
+        data.details is string && data.details.size() >= 8 && data.details.size() <= 1000 &&
+        data.status in ['pending', 'approved', 'rejected', 'completed'] &&
+        data.adminNote is string && data.adminNote.size() <= 400 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data) {
+      return data.keys().hasAll(['authorId', 'contactHandle', 'createdAt']) &&
+        data.keys().hasOnly(['authorId', 'contactHandle', 'createdAt']) &&
+        isValidId(data.authorId) &&
+        data.contactHandle is string && data.contactHandle.size() <= 60 &&
+        data.createdAt is timestamp;
+    }
+
+    // ── /settings/{settingId} ──────────────────────────────────────────────
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'public';
+      allow list: if false;
+      allow create: if isVerified() &&
+        isValidId(settingId) &&
+        settingId == 'public' &&
+        isValidStoreSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(settingId) &&
+        settingId == 'public' &&
+        isValidStoreSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'storeName', 'telegramUrl', 'telegramLabel',
+          'supportEmail', 'announcementText', 'legalNotice', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isVerified() && isValidId(settingId) && isAdmin();
+    }
+
+    // ── /apps/{appId} ──────────────────────────────────────────────────────
+    match /apps/{appId} {
+      // Public catalog (intentionally non-PII)
+      allow get: if isValidId(appId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isVerified() &&
+        isValidId(appId) &&
+        isValidModApp(incoming()) &&
+        incoming().id == appId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(appId) &&
+        isValidModApp(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            isAdmin() &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'slug', 'name', 'packageName', 'developer', 'category',
+              'version', 'minAndroid', 'fileSizeBytes', 'fileSizeLabel',
+              'description', 'modFeatures', 'changelog', 'iconUrl', 'iconScale',
+              'accentHue', 'screenshots', 'apkFileName', 'apkStoredName',
+              'apkDownloadUrl', 'sha256', 'downloads', 'rating', 'isTrending',
+              'isFeatured', 'legalNote', 'updatedAt', 'versionHistory'
+            ])
+          ) ||
+          (
+            incoming().updatedAt == existing().updatedAt &&
+            incoming().downloads == existing().downloads + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['downloads'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(appId) && isAdmin();
+    }
+
+    // ── /updates/{updateId} ────────────────────────────────────────────────
+    match /updates/{updateId} {
+      // Public changelog feed (intentionally non-PII)
+      allow get: if isValidId(updateId);
+      allow list: if request.query.limit <= 50;
+      allow create: if isVerified() &&
+        isValidId(updateId) &&
+        isValidUpdate(incoming()) &&
+        incoming().id == updateId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin() &&
+        existsAfter(/databases/$(database)/documents/apps/$(incoming().appId));
+      allow update: if isVerified() &&
+        isValidId(updateId) &&
+        isValidUpdate(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().appId == existing().appId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'appName', 'appIcon', 'iconScale', 'category', 'version', 'type', 'summary'
+        ]) &&
+        isAdmin();
+      allow delete: if isVerified() && isValidId(updateId) && isAdmin();
+    }
+
+    // ── /requests/{requestId} ──────────────────────────────────────────────
+    match /requests/{requestId} {
+      // Public non-PII request queue (contactHandle isolated in /private/contact)
+      allow get: if isValidId(requestId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isVerified() &&
+        isValidId(requestId) &&
+        isValidAppRequest(incoming()) &&
+        incoming().id == requestId &&
+        incoming().authorId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().adminNote == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(requestId) &&
+        isValidAppRequest(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNote', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(requestId) && isAdmin();
+
+      // Master Gate + PII Isolation: contactHandle readable only by author or admin
+      match /private/{docId} {
+        allow get: if isVerified() &&
+          isValidId(requestId) &&
+          isValidId(docId) &&
+          docId == 'contact' &&
+          (
+            isAdmin() ||
+            get(/databases/$(database)/documents/requests/$(requestId)).data.authorId == request.auth.uid
+          );
+        allow list: if false;
+        allow create: if isVerified() &&
+          isValidId(requestId) &&
+          isValidId(docId) &&
+          docId == 'contact' &&
+          isValidPrivateContact(incoming()) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          getAfter(/databases/$(database)/documents/requests/$(requestId)).data.authorId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(requestId) && isValidId(docId) && docId == 'contact' && isAdmin();
+      }
+    }
+
+    // ── /admins/{uid} ──────────────────────────────────────────────────────
+    match /admins/{uid} {
+      allow get: if isVerified() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

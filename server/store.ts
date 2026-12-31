@@ -50,7 +50,7 @@ function ensureDirs(): void {
 function defaultSettings(): StoreSettings {
   return {
     storeName: 'MOD HUB',
-    telegramUrl: 'https://t.me/modhub_official',
+    telegramUrl: 'https://t.me/modapp60',
     telegramLabel: 'Join MOD HUB on Telegram',
     supportEmail: 'community@modhub.example',
     announcementText:

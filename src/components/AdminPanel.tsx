@@ -1,33 +1,49 @@
+import {signInWithPopup, signOut, type User} from 'firebase/auth';
 import {type FormEvent, useEffect, useState} from 'react';
 import {
   CheckCircle2,
   Clock,
   Download,
+  ExternalLink,
+  Image as ImageIcon,
   Lock,
+  LogIn,
   LogOut,
   Pencil,
   Plus,
   Settings,
+  ShieldCheck,
   Trash2,
   Upload,
   XCircle,
 } from 'lucide-react';
 import {
   APP_CATEGORIES,
-  type AdminStatus,
   type AppCategory,
   type AppRequest,
   type ModApp,
   type RequestStatus,
   type StoreSettings,
 } from '../../shared/types.ts';
-import {api} from '../lib/api.ts';
+import {auth, googleProvider} from '../lib/firebase.ts';
+import {
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  adminCreateApp,
+  adminDeleteApp,
+  adminDeleteRequest,
+  adminListRequests,
+  adminSaveSettings,
+  adminUpdateApp,
+  adminUpdateRequest,
+  checkIsAdminUser,
+  compressImageToDataUrl,
+} from '../lib/firestoreStore.ts';
 import {formatDownloadCount, formatShortDate} from '../lib/format.ts';
 import {AppIcon} from './AppIcon.tsx';
 
 interface AdminPanelProps {
-  token: string | null;
-  onTokenChange: (token: string | null) => void;
+  user: User | null;
+  authReady: boolean;
   apps: ModApp[];
   settings: StoreSettings;
   onDataChanged: () => Promise<void>;
@@ -36,22 +52,33 @@ interface AdminPanelProps {
 
 type AdminTab = 'apps' | 'upload' | 'requests' | 'settings';
 
+function formatReadableError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : fallback;
+  try {
+    const parsed = JSON.parse(raw) as {error?: string};
+    if (parsed?.error) return parsed.error;
+  } catch {
+    // keep raw message
+  }
+  return raw || fallback;
+}
+
 export function AdminPanel({
-  token,
-  onTokenChange,
+  user,
+  authReady,
   apps,
   settings,
   onDataChanged,
   onDownloadApp,
 }: AdminPanelProps) {
-  const [authStatus, setAuthStatus] = useState<AdminStatus | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [checkingRole, setCheckingRole] = useState(true);
   const [authError, setAuthError] = useState('');
-  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
 
-  const [tab, setTab] = useState<AdminTab>(() => (apps.length === 0 ? 'upload' : 'apps'));
+  const [tab, setTab] = useState<AdminTab>(() =>
+    apps.length === 0 ? 'upload' : 'apps',
+  );
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -64,6 +91,12 @@ export function AdminPanel({
   const [version, setVersion] = useState('1.0.0');
   const [minAndroid, setMinAndroid] = useState('Android 9.0+');
   const [fileSizeLabel, setFileSizeLabel] = useState('');
+  const [apkDownloadUrl, setApkDownloadUrl] = useState('');
+  const [sha256, setSha256] = useState('');
+  const [iconUrlInput, setIconUrlInput] = useState('');
+  const [iconDataUrl, setIconDataUrl] = useState('');
+  const [iconFileName, setIconFileName] = useState('');
+  const [screenshotDataUrls, setScreenshotDataUrls] = useState<string[]>([]);
   const [description, setDescription] = useState('');
   const [modFeatures, setModFeatures] = useState('');
   const [changelog, setChangelog] = useState('');
@@ -71,9 +104,7 @@ export function AdminPanel({
   const [isTrending, setIsTrending] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
   const [legalConfirmed, setLegalConfirmed] = useState(false);
-  const [apkFile, setApkFile] = useState<File | null>(null);
-  const [iconFile, setIconFile] = useState<File | null>(null);
-  const [screenshotFiles, setScreenshotFiles] = useState<FileList | null>(null);
+  const [processingMedia, setProcessingMedia] = useState(false);
   const [savingApp, setSavingApp] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -97,42 +128,73 @@ export function AdminPanel({
     setLegalNotice(settings.legalNotice);
   }, [settings]);
 
-  const checkAuth = async (activeToken: string | null) => {
-    try {
-      setAuthLoading(true);
-      const st = await api.adminStatus(activeToken);
-      setAuthStatus(st);
-      if (!st.authenticated && activeToken) {
-        onTokenChange(null);
-      }
-    } catch {
-      setAuthStatus({source: 'unconfigured', authenticated: false});
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
   useEffect(() => {
-    void checkAuth(token);
-  }, []);
+    let cancelled = false;
+    if (!authReady) return;
+    if (!user) {
+      setIsAdmin(false);
+      setCheckingRole(false);
+      return;
+    }
+    setCheckingRole(true);
+    void checkIsAdminUser(user)
+      .then((ok) => {
+        if (!cancelled) {
+          setIsAdmin(ok);
+          setCheckingRole(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setIsAdmin(false);
+          setCheckingRole(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user]);
 
-  const fetchAdminRequests = async (activeToken: string) => {
+  const fetchRequests = async () => {
     try {
-      const list = await api.adminListRequests(activeToken);
+      const list = await adminListRequests();
       setAdminRequests(list);
       const drafts: Record<string, string> = {};
       for (const r of list) drafts[r.id] = r.adminNote || '';
       setNoteDrafts(drafts);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to load requests.');
+      setErrorMsg(formatReadableError(err, 'Failed to load requests.'));
     }
   };
 
   useEffect(() => {
-    if (token && authStatus?.authenticated) {
-      void fetchAdminRequests(token);
+    if (isAdmin && user) {
+      void fetchRequests();
     }
-  }, [token, authStatus?.authenticated]);
+  }, [isAdmin, user]);
+
+  const handleGoogleSignIn = async () => {
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setAuthError(formatReadableError(err, 'Google sign-in failed.'));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    setAuthError('');
+    try {
+      await signOut(auth);
+      setIsAdmin(false);
+      setAdminRequests([]);
+    } catch (err) {
+      setErrorMsg(formatReadableError(err, 'Sign out failed.'));
+    }
+  };
 
   const resetForm = () => {
     setEditingId(null);
@@ -143,6 +205,12 @@ export function AdminPanel({
     setVersion('1.0.0');
     setMinAndroid('Android 9.0+');
     setFileSizeLabel('');
+    setApkDownloadUrl('');
+    setSha256('');
+    setIconUrlInput('');
+    setIconDataUrl('');
+    setIconFileName('');
+    setScreenshotDataUrls([]);
     setDescription('');
     setModFeatures('');
     setChangelog('');
@@ -150,9 +218,6 @@ export function AdminPanel({
     setIsTrending(false);
     setIsFeatured(false);
     setLegalConfirmed(false);
-    setApkFile(null);
-    setIconFile(null);
-    setScreenshotFiles(null);
   };
 
   const startEditApp = (app: ModApp) => {
@@ -164,183 +229,174 @@ export function AdminPanel({
     setVersion(app.version);
     setMinAndroid(app.minAndroid);
     setFileSizeLabel(app.fileSizeLabel);
+    setApkDownloadUrl(app.apkDownloadUrl || '');
+    setSha256(app.sha256 || '');
+    if (app.iconUrl.startsWith('data:image/')) {
+      setIconDataUrl(app.iconUrl);
+      setIconUrlInput('');
+      setIconFileName('Saved icon');
+    } else {
+      setIconUrlInput(app.iconUrl);
+      setIconDataUrl('');
+      setIconFileName('');
+    }
+    setScreenshotDataUrls(app.screenshots || []);
     setDescription(app.description);
     setModFeatures(app.modFeatures.join('\n'));
     setChangelog(app.changelog);
     setLegalNote(app.legalNote);
     setIsTrending(app.isTrending);
     setIsFeatured(app.isFeatured);
-    setLegalConfirmed(false);
-    setApkFile(null);
-    setIconFile(null);
-    setScreenshotFiles(null);
+    setLegalConfirmed(true);
     setFeedback('');
     setErrorMsg('');
     setTab('upload');
   };
 
-  const handleBootstrap = async (e: FormEvent) => {
-    e.preventDefault();
-    setAuthError('');
-    if (password.length < 8) {
-      setAuthError('Password must be at least 8 characters long.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setAuthError('Passwords do not match.');
-      return;
-    }
-    setAuthSubmitting(true);
+  const handleIconFilePick = async (file: File | null) => {
+    if (!file) return;
+    setErrorMsg('');
+    setProcessingMedia(true);
     try {
-      const res = await api.adminBootstrap(password);
-      onTokenChange(res.token);
-      setAuthStatus({source: res.source, authenticated: true});
-      setPassword('');
-      setConfirmPassword('');
-      setFeedback('Admin password configured and signed in securely.');
+      const compressed = await compressImageToDataUrl(file, 192, 160000);
+      setIconDataUrl(compressed);
+      setIconFileName(file.name);
+      setIconUrlInput('');
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Setup failed.');
+      setErrorMsg(formatReadableError(err, 'Could not process icon image.'));
     } finally {
-      setAuthSubmitting(false);
+      setProcessingMedia(false);
     }
   };
 
-  const handleLogin = async (e: FormEvent) => {
-    e.preventDefault();
-    setAuthError('');
-    setAuthSubmitting(true);
+  const handleScreenshotsPick = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setErrorMsg('');
+    setProcessingMedia(true);
     try {
-      const res = await api.adminLogin(password);
-      onTokenChange(res.token);
-      setAuthStatus({source: res.source, authenticated: true});
-      setPassword('');
+      const next: string[] = [];
+      for (const file of Array.from(files).slice(0, 6)) {
+        const compressed = await compressImageToDataUrl(file, 480, 120000);
+        next.push(compressed);
+      }
+      setScreenshotDataUrls(next);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Invalid password.');
+      setErrorMsg(formatReadableError(err, 'Could not process screenshot images.'));
     } finally {
-      setAuthSubmitting(false);
+      setProcessingMedia(false);
     }
-  };
-
-  const handleLogout = async () => {
-    await api.adminLogout(token);
-    onTokenChange(null);
-    setAuthStatus((prev) => (prev ? {...prev, authenticated: false} : null));
-    setAdminRequests([]);
   };
 
   const handleSubmitApp = async (e: FormEvent) => {
     e.preventDefault();
-    if (!token) return;
+    if (!user || !isAdmin) return;
     setErrorMsg('');
     setFeedback('');
 
-    if ((!editingId || apkFile) && !legalConfirmed) {
-      setErrorMsg('Please confirm the APK is legally distributable before publishing.');
-      return;
-    }
-    if (!editingId && !apkFile) {
-      setErrorMsg('Please attach a valid .apk file to publish a new app.');
+    if (!legalConfirmed) {
+      setErrorMsg(
+        'Please confirm this APK is legally distributable before publishing.',
+      );
       return;
     }
 
-    const fd = new FormData();
-    fd.append('name', name);
-    fd.append('developer', developer || 'Community Release');
-    fd.append('packageName', packageName);
-    fd.append('category', category);
-    fd.append('version', version);
-    fd.append('minAndroid', minAndroid);
-    if (fileSizeLabel.trim()) fd.append('fileSizeLabel', fileSizeLabel.trim());
-    fd.append('description', description);
-    fd.append('modFeatures', modFeatures);
-    fd.append('changelog', changelog || 'Release published on MOD HUB.');
-    fd.append(
-      'legalNote',
-      legalNote || 'Confirmed open-source, homebrew, or developer-authorized package.',
-    );
-    fd.append('isTrending', String(isTrending));
-    fd.append('isFeatured', String(isFeatured));
-    fd.append('legalConfirmed', String(legalConfirmed));
-    if (apkFile) fd.append('apk', apkFile);
-    if (iconFile) fd.append('icon', iconFile);
-    if (screenshotFiles) {
-      for (const file of Array.from(screenshotFiles).slice(0, 6)) {
-        fd.append('screenshots', file);
-      }
-    }
+    const finalIconUrl = iconDataUrl || iconUrlInput.trim();
+    const features = modFeatures
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^[-•*]\s*/, '').trim())
+      .filter(Boolean);
+
+    const payload = {
+      name,
+      developer,
+      packageName,
+      category,
+      version,
+      minAndroid,
+      fileSizeLabel: fileSizeLabel || 'APK',
+      description,
+      modFeatures: features,
+      changelog,
+      iconUrl: finalIconUrl,
+      screenshots: screenshotDataUrls,
+      apkDownloadUrl,
+      sha256,
+      legalNote,
+      isTrending,
+      isFeatured,
+    };
 
     setSavingApp(true);
     try {
       if (editingId) {
-        await api.adminUpdateApp(token, editingId, fd);
-        setFeedback(`Updated "${name}" successfully.`);
+        const existingApp = apps.find((a) => a.id === editingId);
+        if (!existingApp) throw new Error('App record could not be found.');
+        await adminUpdateApp(user, existingApp, payload, apps);
+        setFeedback(`Updated "${name}" permanently in cloud storage.`);
       } else {
-        await api.adminCreateApp(token, fd);
-        setFeedback(`Published "${name}" to MOD HUB and sent update entry.`);
+        await adminCreateApp(user, payload, apps);
+        setFeedback(`Published "${name}" permanently to MOD HUB.`);
       }
       await onDataChanged();
       resetForm();
       setTab('apps');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to save app.');
+      setErrorMsg(formatReadableError(err, 'Failed to save app.'));
     } finally {
       setSavingApp(false);
     }
   };
 
   const handleDeleteApp = async (id: string) => {
-    if (!token) return;
+    if (!user || !isAdmin) return;
     setErrorMsg('');
     setFeedback('');
     try {
-      await api.adminDeleteApp(token, id);
+      await adminDeleteApp(id);
       setConfirmDeleteId(null);
       await onDataChanged();
-      setFeedback('App and stored APK removed.');
+      setFeedback('App removed from cloud catalog.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to delete app.');
+      setErrorMsg(formatReadableError(err, 'Failed to delete app.'));
     }
   };
 
   const handleUpdateRequest = async (id: string, status: RequestStatus) => {
-    if (!token) return;
+    if (!user || !isAdmin) return;
     setErrorMsg('');
     try {
-      const updated = await api.adminUpdateRequest(
-        token,
-        id,
-        status,
-        noteDrafts[id] || '',
-      );
+      const note = noteDrafts[id] || '';
+      await adminUpdateRequest(id, status, note);
       setAdminRequests((prev) =>
-        prev.map((r) => (r.id === updated.id ? updated : r)),
+        prev.map((r) => (r.id === id ? {...r, status, adminNote: note} : r)),
       );
       await onDataChanged();
       setFeedback(`Request marked as ${status}.`);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to update request.');
+      setErrorMsg(formatReadableError(err, 'Failed to update request.'));
     }
   };
 
   const handleDeleteRequest = async (id: string) => {
-    if (!token) return;
+    if (!user || !isAdmin) return;
     try {
-      await api.adminDeleteRequest(token, id);
+      await adminDeleteRequest(id);
       setAdminRequests((prev) => prev.filter((r) => r.id !== id));
       await onDataChanged();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to remove request.');
+      setErrorMsg(formatReadableError(err, 'Failed to remove request.'));
     }
   };
 
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
-    if (!token) return;
+    if (!user || !isAdmin) return;
     setSavingSettings(true);
     setErrorMsg('');
     setFeedback('');
     try {
-      await api.adminSaveSettings(token, {
+      await adminSaveSettings({
+        storeName: settings.storeName || 'MOD HUB',
         telegramUrl: tgUrl,
         telegramLabel: tgLabel,
         supportEmail,
@@ -348,24 +404,23 @@ export function AdminPanel({
         legalNotice,
       });
       await onDataChanged();
-      setFeedback('Store and Telegram settings updated.');
+      setFeedback('Store and Telegram settings saved permanently.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to save settings.');
+      setErrorMsg(formatReadableError(err, 'Failed to save settings.'));
     } finally {
       setSavingSettings(false);
     }
   };
 
-  if (authLoading) {
+  if (!authReady || checkingRole) {
     return (
       <div className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-12 text-center text-sm text-zinc-400">
-        Verifying admin session...
+        Checking admin session...
       </div>
     );
   }
 
-  if (!authStatus?.authenticated || !token) {
-    const isFirstRun = authStatus?.source === 'unconfigured';
+  if (!user) {
     return (
       <div className="mx-auto max-w-md py-8 animate-enter">
         <div className="rounded-3xl bg-[#13131C] border border-white/[0.08] p-8 space-y-6">
@@ -374,118 +429,94 @@ export function AdminPanel({
               <Lock className="h-5 w-5" />
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-white">
-              {isFirstRun ? 'Claim admin access' : 'Admin sign in'}
+              Admin sign in
             </h1>
             <p className="text-sm leading-relaxed text-zinc-400">
-              {isFirstRun
-                ? 'First-run setup: create a strong admin password (stored hashed server-side) to unlock APK uploads, requests, and Telegram settings.'
-                : authStatus?.source === 'env'
-                  ? 'Sign in with your ADMIN_PASSWORD (set in Settings → Secrets) to open the Upload APK form, manage apps, and update Telegram settings.'
-                  : 'Sign in with your admin password to open the Upload APK form, manage apps, and update Telegram settings.'}
+              Sign in once with your admin Google account ({BOOTSTRAPPED_ADMIN_EMAIL}) to manage permanently saved apps, updates, requests, and Telegram settings.
             </p>
           </div>
 
-          <form
-            onSubmit={isFirstRun ? handleBootstrap : handleLogin}
-            className="space-y-4"
-          >
-            <div className="space-y-1.5">
-              <label
-                htmlFor="admin-password"
-                className="block text-xs font-medium text-zinc-300"
-              >
-                {isFirstRun ? 'New admin password (min 8 chars)' : 'Password'}
-              </label>
-              <input
-                id="admin-password"
-                type="password"
-                required
-                minLength={isFirstRun ? 8 : 1}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={isFirstRun ? 'new-password' : 'current-password'}
-                placeholder="••••••••••••"
-                className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-3 text-sm text-white placeholder:text-zinc-600 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
-              />
+          {authError && (
+            <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-200">
+              {authError}
             </div>
+          )}
 
-            {isFirstRun && (
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="admin-password-confirm"
-                  className="block text-xs font-medium text-zinc-300"
-                >
-                  Confirm password
-                </label>
-                <input
-                  id="admin-password-confirm"
-                  type="password"
-                  required
-                  minLength={8}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  autoComplete="new-password"
-                  placeholder="••••••••••••"
-                  className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-3 text-sm text-white placeholder:text-zinc-600 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
-                />
-              </div>
-            )}
-
-            {authError && (
-              <p className="text-xs text-rose-300">{authError}</p>
-            )}
-
-            <button
-              type="submit"
-              disabled={authSubmitting}
-              className="flex w-full min-h-[44px] items-center justify-center rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              {authSubmitting
-                ? 'Verifying...'
-                : isFirstRun
-                  ? 'Set password & enter panel'
-                  : 'Sign in'}
-            </button>
-          </form>
+          <button
+            type="button"
+            disabled={authBusy}
+            onClick={() => void handleGoogleSignIn()}
+            className="flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-60 transition-colors cursor-pointer"
+          >
+            <LogIn className="h-4 w-4" />
+            {authBusy ? 'Opening Google Sign-In...' : 'Continue with Google'}
+          </button>
 
           <p className="text-[11px] leading-relaxed text-zinc-500">
-            Admin sessions remain strictly in memory and clear on reload or sign out. You can also set{' '}
-            <span className="font-mono text-zinc-400">ADMIN_PASSWORD</span> in server environment secrets.
+            No passwords to reset — all published apps and settings stay safely stored in Cloud Firestore even if the server restarts.
           </p>
         </div>
       </div>
     );
   }
 
+  if (!isAdmin) {
+    return (
+      <div className="mx-auto max-w-md py-8 animate-enter">
+        <div className="rounded-3xl bg-[#13131C] border border-rose-500/30 p-8 space-y-5 text-center">
+          <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-xl bg-rose-500/15 text-rose-300">
+            <Lock className="h-5 w-5" />
+          </div>
+          <h1 className="text-xl font-bold text-white">Access denied</h1>
+          <p className="text-sm leading-relaxed text-zinc-400">
+            Signed in as <span className="text-white">{user.email}</span>, which is not authorized as an admin. Please sign in with the store owner account.
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="min-h-[42px] w-full rounded-xl border border-white/[0.12] px-4 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/[0.06] cursor-pointer"
+          >
+            Sign out and switch account
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const pendingCount = adminRequests.filter((r) => r.status === 'pending').length;
+  const previewIcon = iconDataUrl || iconUrlInput.trim();
 
   return (
     <div className="space-y-8 animate-enter">
+      {/* Admin Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-white">
             Admin panel
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Upload legally distributable APKs, publish version updates, moderate user requests, and configure Telegram.
+          <p className="mt-1 text-sm text-zinc-400 flex flex-wrap items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+            <span>Permanent cloud storage active · {user.email}</span>
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2.5 self-start">
           <button
             type="button"
             onClick={() => {
               resetForm();
+              setFeedback('');
+              setErrorMsg('');
               setTab('upload');
             }}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 transition-colors cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
-            Upload APK
+            Add App
           </button>
           <button
             type="button"
-            onClick={handleLogout}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-white/[0.12] px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-white/[0.05] cursor-pointer whitespace-nowrap"
+            onClick={() => void handleLogout()}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-white/[0.1] px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.05] hover:text-white transition-colors cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign out
@@ -493,71 +524,60 @@ export function AdminPanel({
         </div>
       </div>
 
-      {/* Admin Tabs */}
-      <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[#13131C] p-1 border border-white/[0.06] w-fit max-w-full">
-        <button
-          type="button"
-          onClick={() => setTab('apps')}
-          className={`rounded-lg px-4 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-            tab === 'apps' ? 'bg-violet-600 text-white' : 'text-zinc-400 hover:text-white'
-          }`}
-        >
-          Manage apps ({apps.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (!editingId) resetForm();
-            setTab('upload');
-          }}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-            tab === 'upload' ? 'bg-violet-600 text-white' : 'text-zinc-400 hover:text-white'
-          }`}
-        >
-          {editingId ? <Pencil className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-          {editingId ? 'Edit app' : 'Upload APK'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('requests')}
-          className={`rounded-lg px-4 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-            tab === 'requests' ? 'bg-violet-600 text-white' : 'text-zinc-400 hover:text-white'
-          }`}
-        >
-          Requests ({pendingCount} pending)
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('settings')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-            tab === 'settings' ? 'bg-violet-600 text-white' : 'text-zinc-400 hover:text-white'
-          }`}
-        >
-          <Settings className="h-3.5 w-3.5" />
-          Settings
-        </button>
+      {/* Tab Bar */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#13131C] p-1.5 border border-white/[0.06] w-full sm:w-fit">
+        {(
+          [
+            ['apps', `Manage apps (${apps.length})`, null],
+            ['upload', editingId ? 'Edit app' : 'Add App', Plus],
+            ['requests', `Requests (${pendingCount} pending)`, null],
+            ['settings', 'Settings', Settings],
+          ] as const
+        ).map(([key, label, Icon]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => {
+              setTab(key);
+              setFeedback('');
+              setErrorMsg('');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              tab === key
+                ? 'bg-violet-600 text-white'
+                : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            {Icon && <Icon className="h-3.5 w-3.5" />}
+            {label}
+          </button>
+        ))}
       </div>
 
       {feedback && (
-        <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-4 py-3 text-xs text-emerald-200">
+        <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-sm text-emerald-200">
           {feedback}
         </div>
       )}
       {errorMsg && (
-        <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 px-4 py-3 text-xs text-rose-200">
+        <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-4 py-3 text-sm text-rose-200">
           {errorMsg}
         </div>
       )}
 
       {/* TAB 1: MANAGE APPS */}
-      {tab === 'apps' && (
-        apps.length === 0 ? (
-          <div className="rounded-2xl bg-[#13131C] border border-white/[0.07] p-10 text-center space-y-4">
-            <Upload className="mx-auto h-8 w-8 text-violet-400" />
+      {tab === 'apps' &&
+        (apps.length === 0 ? (
+          <div className="rounded-2xl bg-[#13131C] border border-dashed border-white/[0.12] px-6 py-12 text-center space-y-4">
+            <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-300">
+              <Upload className="h-5 w-5" />
+            </div>
             <div className="space-y-1">
-              <p className="text-base font-semibold text-white">No apps uploaded yet</p>
-              <p className="text-sm text-zinc-400">
-                Publish your first Android MOD APK to make it live on the store.
+              <h2 className="text-lg font-semibold text-white">
+                No apps published yet
+              </h2>
+              <p className="text-sm text-zinc-400 max-w-md mx-auto">
+                Add your first app with a permanent APK download link. It will stay saved forever even after server restarts.
               </p>
             </div>
             <button
@@ -566,96 +586,108 @@ export function AdminPanel({
                 resetForm();
                 setTab('upload');
               }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 cursor-pointer"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              Upload first APK
+              Add your first app
             </button>
           </div>
         ) : (
-        <div className="rounded-2xl bg-[#13131C] border border-white/[0.07] divide-y divide-white/[0.06]">
-          {apps.map((app) => (
-            <div
-              key={app.id}
-              className="flex flex-col sm:flex-row sm:items-center gap-4 p-4"
-            >
-              <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                <AppIcon
-                  src={app.iconUrl}
-                  name={app.name}
-                  size="sm"
-                  scale={app.iconScale}
-                  accentHue={app.accentHue}
-                />
-                <div className="min-w-0">
-                  <div className="truncate font-semibold text-sm text-white">
-                    {app.name}
-                    {app.isFeatured ? ' · Featured' : ''}
-                    {app.isTrending ? ' · Trending' : ''}
-                  </div>
-                  <div className="mt-0.5 text-xs font-mono tabular-nums text-zinc-400">
-                    {app.category} · v{app.version} · {app.fileSizeLabel} · {formatDownloadCount(app.downloads)} dl · {formatShortDate(app.updatedAt)}
+          <div className="rounded-2xl bg-[#13131C] border border-white/[0.06] divide-y divide-white/[0.06]">
+            {apps.map((app) => (
+              <div
+                key={app.id}
+                className="flex flex-col md:flex-row md:items-center gap-4 p-4 sm:p-5"
+              >
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                  <AppIcon
+                    src={app.iconUrl}
+                    name={app.name}
+                    size="sm"
+                    scale={app.iconScale}
+                    accentHue={app.accentHue}
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-semibold text-white truncate">
+                        {app.name}
+                      </h3>
+                      {app.isFeatured && (
+                        <span className="text-[10px] font-medium text-violet-300">
+                          Featured
+                        </span>
+                      )}
+                      {app.isTrending && (
+                        <span className="text-[10px] font-medium text-amber-300">
+                          Trending
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-xs text-zinc-400">
+                      {app.category} · v{app.version} · {app.fileSizeLabel} ·{' '}
+                      {formatDownloadCount(app.downloads)} downloads · Updated{' '}
+                      {formatShortDate(app.updatedAt)}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onDownloadApp(app)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Test
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startEditApp(app)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-violet-500/40 hover:text-violet-200 cursor-pointer"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Edit
-                </button>
-                {confirmDeleteId === app.id ? (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteApp(app.id)}
-                      className="min-h-[36px] rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 cursor-pointer"
-                    >
-                      Confirm
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(null)}
-                      className="min-h-[36px] rounded-lg border border-white/[0.1] px-2.5 py-1.5 text-xs text-zinc-400 hover:text-white cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
+
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    aria-label={`Delete ${app.name}`}
-                    onClick={() => setConfirmDeleteId(app.id)}
-                    className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-white/[0.1] text-zinc-400 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
+                    onClick={() => onDownloadApp(app)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5" />
+                    Test link
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => startEditApp(app)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-1.5 text-xs font-medium text-violet-200 hover:bg-violet-500/15 cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </button>
+                  {confirmDeleteId === app.id ? (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteApp(app.id)}
+                        className="min-h-[36px] rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 cursor-pointer"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="min-h-[36px] rounded-lg border border-white/[0.1] px-2.5 py-1.5 text-xs text-zinc-400 hover:text-white cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={`Delete ${app.name}`}
+                      onClick={() => setConfirmDeleteId(app.id)}
+                      className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-white/[0.1] text-zinc-400 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-        )
-      )}
+            ))}
+          </div>
+        ))}
 
-      {/* TAB 2: UPLOAD / EDIT APK */}
+      {/* TAB 2: ADD / EDIT APP */}
       {tab === 'upload' && (
         <form
           onSubmit={handleSubmitApp}
           className="rounded-2xl bg-[#13131C] border border-white/[0.07] p-6 sm:p-8 space-y-6"
         >
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="text-xl font-semibold text-white">
               {editingId ? 'Edit app / push version update' : 'Publish new MOD APK'}
             </h2>
@@ -665,9 +697,32 @@ export function AdminPanel({
                 onClick={resetForm}
                 className="text-xs font-medium text-zinc-400 hover:text-white cursor-pointer"
               >
-                Switch to new upload
+                Switch to new app
               </button>
             )}
+          </div>
+
+          {/* Permanent APK Download Link */}
+          <div className="rounded-2xl bg-violet-600/10 border border-violet-500/30 p-4 sm:p-5 space-y-2">
+            <label
+              htmlFor="up-apk-url"
+              className="flex items-center gap-2 text-xs font-semibold text-violet-200"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Permanent APK download link (https://...) *
+            </label>
+            <input
+              id="up-apk-url"
+              type="url"
+              required
+              value={apkDownloadUrl}
+              onChange={(e) => setApkDownloadUrl(e.target.value)}
+              placeholder="https://github.com/.../releases/download/v1.0/app.apk"
+              className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm font-mono text-white placeholder:text-zinc-500 border border-white/[0.12] focus:border-violet-500 focus:outline-none"
+            />
+            <p className="text-[11px] leading-relaxed text-zinc-400">
+              Use a permanent link from GitHub Releases, Google Drive, MediaFire, Dropbox, or Archive.org so downloads never break when the server restarts.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -678,6 +733,8 @@ export function AdminPanel({
               <input
                 id="up-name"
                 required
+                minLength={2}
+                maxLength={80}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g., Nova Sketch OSS"
@@ -691,6 +748,7 @@ export function AdminPanel({
               </label>
               <input
                 id="up-dev"
+                maxLength={80}
                 value={developer}
                 onChange={(e) => setDeveloper(e.target.value)}
                 placeholder="e.g., OpenCanvas Collective"
@@ -722,6 +780,7 @@ export function AdminPanel({
               </label>
               <input
                 id="up-pkg"
+                maxLength={120}
                 value={packageName}
                 onChange={(e) => setPackageName(e.target.value)}
                 placeholder="org.example.app"
@@ -736,6 +795,7 @@ export function AdminPanel({
               <input
                 id="up-ver"
                 required
+                maxLength={32}
                 value={version}
                 onChange={(e) => setVersion(e.target.value)}
                 placeholder="1.0.0"
@@ -746,13 +806,14 @@ export function AdminPanel({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label htmlFor="up-size" className="block text-xs font-medium text-zinc-300">
-                  Size label (auto if blank)
+                  File size (e.g. 42 MB)
                 </label>
                 <input
                   id="up-size"
+                  maxLength={32}
                   value={fileSizeLabel}
                   onChange={(e) => setFileSizeLabel(e.target.value)}
-                  placeholder="Auto"
+                  placeholder="42 MB"
                   className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm font-mono text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
                 />
               </div>
@@ -762,6 +823,7 @@ export function AdminPanel({
                 </label>
                 <input
                   id="up-android"
+                  maxLength={40}
                   value={minAndroid}
                   onChange={(e) => setMinAndroid(e.target.value)}
                   placeholder="Android 9.0+"
@@ -771,50 +833,66 @@ export function AdminPanel({
             </div>
           </div>
 
-          {/* File Uploads */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <label className="rounded-xl border border-dashed border-white/[0.16] bg-[#0D0D14] p-4 flex flex-col gap-2 cursor-pointer hover:border-violet-500/50 transition-colors">
-              <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                <Upload className="h-4 w-4 text-violet-400" />
-                APK file {editingId ? '(optional update)' : '*'}
+          {/* Icon + Screenshots (saved permanently inside Firestore) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-xl border border-white/[0.1] bg-[#0D0D14] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                  <ImageIcon className="h-4 w-4 text-violet-400" />
+                  App icon (gallery or URL)
+                </div>
+                {previewIcon && (
+                  <img
+                    src={previewIcon}
+                    alt="Icon preview"
+                    className="h-8 w-8 rounded-lg object-cover border border-white/[0.1]"
+                  />
+                )}
+              </div>
+              <label className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-dashed border-white/[0.2] px-3 py-1.5 text-xs text-zinc-200 hover:border-violet-500/50 cursor-pointer">
+                <Upload className="h-3.5 w-3.5 text-violet-300" />
+                {processingMedia
+                  ? 'Compressing...'
+                  : iconFileName || 'Pick icon image (auto-saved)'}
+                <input
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp"
+                  className="sr-only"
+                  onChange={(e) => void handleIconFilePick(e.target.files?.[0] || null)}
+                />
+              </label>
+              <input
+                type="url"
+                value={iconUrlInput}
+                onChange={(e) => {
+                  setIconUrlInput(e.target.value);
+                  if (e.target.value.trim()) {
+                    setIconDataUrl('');
+                    setIconFileName('');
+                  }
+                }}
+                placeholder="Or paste https:// icon image URL"
+                className="w-full rounded-lg bg-[#13131C] px-3 py-2 text-xs text-white placeholder:text-zinc-500 border border-white/[0.08] focus:border-violet-500 focus:outline-none"
+              />
+            </div>
+
+            <label className="rounded-xl border border-dashed border-white/[0.16] bg-[#0D0D14] p-4 flex flex-col justify-center gap-2 cursor-pointer hover:border-violet-500/50 transition-colors">
+              <div className="text-xs font-semibold text-white">
+                Preview screenshots (optional, up to 6)
               </div>
               <span className="truncate text-[11px] text-zinc-400">
-                {apkFile ? `${apkFile.name} (${(apkFile.size / 1024).toFixed(1)} KB)` : 'Select .apk archive'}
-              </span>
-              <input
-                type="file"
-                accept=".apk"
-                className="sr-only"
-                onChange={(e) => setApkFile(e.target.files?.[0] || null)}
-              />
-            </label>
-
-            <label className="rounded-xl border border-dashed border-white/[0.16] bg-[#0D0D14] p-4 flex flex-col gap-2 cursor-pointer hover:border-violet-500/50 transition-colors">
-              <div className="text-xs font-semibold text-white">App icon (PNG/JPG/WebP)</div>
-              <span className="truncate text-[11px] text-zinc-400">
-                {iconFile ? iconFile.name : 'Optional square icon'}
-              </span>
-              <input
-                type="file"
-                accept=".png,.jpg,.jpeg,.webp"
-                className="sr-only"
-                onChange={(e) => setIconFile(e.target.files?.[0] || null)}
-              />
-            </label>
-
-            <label className="rounded-xl border border-dashed border-white/[0.16] bg-[#0D0D14] p-4 flex flex-col gap-2 cursor-pointer hover:border-violet-500/50 transition-colors">
-              <div className="text-xs font-semibold text-white">Screenshots (up to 6)</div>
-              <span className="truncate text-[11px] text-zinc-400">
-                {screenshotFiles && screenshotFiles.length > 0
-                  ? `${screenshotFiles.length} image(s) selected`
-                  : 'Optional preview shots'}
+                {processingMedia
+                  ? 'Compressing images...'
+                  : screenshotDataUrls.length > 0
+                    ? `${screenshotDataUrls.length} image(s) ready to save`
+                    : 'Auto-compressed and stored permanently'}
               </span>
               <input
                 type="file"
                 accept=".png,.jpg,.jpeg,.webp"
                 multiple
                 className="sr-only"
-                onChange={(e) => setScreenshotFiles(e.target.files)}
+                onChange={(e) => void handleScreenshotsPick(e.target.files)}
               />
             </label>
           </div>
@@ -826,6 +904,8 @@ export function AdminPanel({
             <textarea
               id="up-desc"
               required
+              minLength={10}
+              maxLength={2500}
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -855,115 +935,120 @@ export function AdminPanel({
               </label>
               <textarea
                 id="up-changelog"
+                maxLength={800}
                 rows={4}
                 value={changelog}
                 onChange={(e) => setChangelog(e.target.value)}
-                placeholder="What changed in this version? Changing version automatically notifies the Updates feed."
+                placeholder="What changed in this version? Changing version automatically adds an entry to Updates."
                 className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="up-legal" className="block text-xs font-medium text-zinc-300">
-              License / distribution note
-            </label>
-            <input
-              id="up-legal"
-              value={legalNote}
-              onChange={(e) => setLegalNote(e.target.value)}
-              placeholder="e.g., Apache-2.0 open-source release or author-authorized community build."
-              className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="space-y-1.5">
+              <label htmlFor="up-legal" className="block text-xs font-medium text-zinc-300">
+                License / distribution note
+              </label>
+              <input
+                id="up-legal"
+                maxLength={300}
+                value={legalNote}
+                onChange={(e) => setLegalNote(e.target.value)}
+                placeholder="e.g., Apache-2.0 open-source build"
+                className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="up-sha" className="block text-xs font-medium text-zinc-300">
+                SHA-256 checksum (optional)
+              </label>
+              <input
+                id="up-sha"
+                maxLength={128}
+                value={sha256}
+                onChange={(e) => setSha256(e.target.value)}
+                placeholder="Optional verification hash"
+                className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-xs font-mono text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+              />
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 text-sm text-zinc-200">
-            <label className="inline-flex items-center gap-2 cursor-pointer">
+          <div className="flex flex-wrap gap-6 text-sm text-zinc-300">
+            <label className="inline-flex items-center gap-2.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={isTrending}
                 onChange={(e) => setIsTrending(e.target.checked)}
-                className="h-4 w-4 accent-violet-600"
+                className="h-4 w-4 rounded accent-violet-500"
               />
               Show in Trending
             </label>
-            <label className="inline-flex items-center gap-2 cursor-pointer">
+            <label className="inline-flex items-center gap-2.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={isFeatured}
                 onChange={(e) => setIsFeatured(e.target.checked)}
-                className="h-4 w-4 accent-violet-600"
+                className="h-4 w-4 rounded accent-violet-500"
               />
-              Set as Hero Featured release
+              Set as Featured hero release
             </label>
           </div>
 
-          <label className="flex items-start gap-3 rounded-xl bg-[#0D0D14] border border-white/[0.08] p-4 text-xs leading-relaxed text-zinc-300 cursor-pointer">
+          <label className="flex items-start gap-3 rounded-xl bg-[#0D0D14] border border-violet-500/30 p-4 text-xs leading-relaxed text-zinc-300 cursor-pointer">
             <input
               type="checkbox"
               checked={legalConfirmed}
               onChange={(e) => setLegalConfirmed(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-violet-600 shrink-0"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-violet-500"
             />
             <span>
-              I confirm this APK package is legally distributable (open-source, homebrew, or developer-authorized) and does not infringe copyright or bypass paid app licensing.
+              I confirm this APK is legally distributable (open-source, homebrew, or developer-authorized) and does not infringe copyright or bypass paid app licensing.
             </span>
           </label>
 
-          <div className="flex items-center gap-3">
-            <button
-              type="submit"
-              disabled={savingApp}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-violet-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-60 cursor-pointer"
-            >
-              <Upload className="h-4 w-4" />
-              {savingApp
-                ? 'Uploading...'
-                : editingId
-                  ? 'Save changes & publish update'
-                  : 'Publish APK'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetForm();
-                setTab('apps');
-              }}
-              className="min-h-[44px] rounded-xl border border-white/[0.1] px-5 py-2.5 text-sm font-medium text-zinc-300 hover:text-white cursor-pointer"
-            >
-              Cancel
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={savingApp || processingMedia}
+            className="min-h-[46px] rounded-xl bg-violet-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-60 transition-colors cursor-pointer"
+          >
+            {savingApp
+              ? 'Saving permanently...'
+              : editingId
+                ? 'Save changes & update'
+                : 'Publish permanently'}
+          </button>
         </form>
       )}
 
-      {/* TAB 3: MODERATE REQUESTS */}
+      {/* TAB 3: USER REQUESTS MODERATION */}
       {tab === 'requests' && (
         <div className="space-y-4">
-          {adminRequests.length > 0 ? (
+          {adminRequests.length === 0 ? (
+            <div className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-10 text-center text-sm text-zinc-400">
+              No community requests yet.
+            </div>
+          ) : (
             adminRequests.map((req) => (
               <div
                 key={req.id}
-                className="rounded-2xl bg-[#13131C] border border-white/[0.07] p-5 space-y-4"
+                className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-5 space-y-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <div className="text-base font-semibold text-white">
-                      {req.appName}
-                    </div>
-                    <div className="mt-0.5 text-xs text-zinc-400">
-                      {req.category} · v{req.requestedVersion} · {formatShortDate(req.createdAt)}
-                      {req.contactHandle ? ` · Contact: ${req.contactHandle}` : ''}
+                    <h3 className="text-sm font-semibold text-white">
+                      {req.appName}{' '}
+                      <span className="font-mono text-xs text-zinc-400">
+                        v{req.requestedVersion}
+                      </span>
+                    </h3>
+                    <div className="mt-0.5 text-xs text-zinc-500">
+                      {req.category}
+                      {req.contactHandle ? ` · Contact: ${req.contactHandle}` : ''} ·{' '}
+                      {formatShortDate(req.createdAt)}
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-violet-300 capitalize">
-                    {req.status === 'completed' || req.status === 'approved' ? (
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                    ) : req.status === 'rejected' ? (
-                      <XCircle className="h-3.5 w-3.5 text-rose-300" />
-                    ) : (
-                      <Clock className="h-3.5 w-3.5 text-amber-300" />
-                    )}
+                  <span className="text-xs font-medium capitalize text-violet-300">
                     {req.status}
                   </span>
                 </div>
@@ -971,41 +1056,43 @@ export function AdminPanel({
                 <p className="text-sm text-zinc-300">{req.details}</p>
 
                 <input
-                  type="text"
-                  value={noteDrafts[req.id] ?? ''}
+                  value={noteDrafts[req.id] || ''}
                   onChange={(e) =>
                     setNoteDrafts((prev) => ({...prev, [req.id]: e.target.value}))
                   }
-                  placeholder="Optional admin note shown to users (e.g., Published v2.1 now)..."
+                  placeholder="Optional admin note shown publicly on status board..."
                   className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2 text-xs text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
                 />
 
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => handleUpdateRequest(req.id, 'approved')}
-                    className="min-h-[36px] rounded-lg bg-violet-600/20 border border-violet-500/35 px-3 py-1.5 text-xs font-medium text-violet-200 hover:bg-violet-600/35 cursor-pointer"
+                    onClick={() => void handleUpdateRequest(req.id, 'approved')}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-violet-600/20 px-3 py-1.5 text-xs font-medium text-violet-200 hover:bg-violet-600/35 cursor-pointer"
                   >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
                     Approve
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleUpdateRequest(req.id, 'completed')}
-                    className="min-h-[36px] rounded-lg bg-emerald-600/20 border border-emerald-500/35 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-600/35 cursor-pointer"
+                    onClick={() => void handleUpdateRequest(req.id, 'completed')}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-emerald-600/20 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-600/35 cursor-pointer"
                   >
-                    Mark completed
+                    <Clock className="h-3.5 w-3.5" />
+                    Completed
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleUpdateRequest(req.id, 'rejected')}
-                    className="min-h-[36px] rounded-lg bg-rose-600/20 border border-rose-500/35 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-600/35 cursor-pointer"
+                    onClick={() => void handleUpdateRequest(req.id, 'rejected')}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-rose-600/15 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-600/30 cursor-pointer"
                   >
+                    <XCircle className="h-3.5 w-3.5" />
                     Reject
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDeleteRequest(req.id)}
-                    className="ml-auto inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-white/[0.08] px-3 py-1.5 text-xs text-zinc-400 hover:text-rose-300 cursor-pointer"
+                    onClick={() => void handleDeleteRequest(req.id)}
+                    className="ml-auto inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-1.5 text-xs text-zinc-400 hover:text-rose-300 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Delete
@@ -1013,10 +1100,6 @@ export function AdminPanel({
                 </div>
               </div>
             ))
-          ) : (
-            <div className="rounded-2xl bg-[#13131C] border border-white/[0.07] p-10 text-center text-sm text-zinc-400">
-              No user requests yet.
-            </div>
           )}
         </div>
       )}
@@ -1040,8 +1123,8 @@ export function AdminPanel({
               type="url"
               value={tgUrl}
               onChange={(e) => setTgUrl(e.target.value)}
-              placeholder="https://t.me/your_channel_name"
-              className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+              placeholder="https://t.me/modapp60"
+              className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm font-mono text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
             />
           </div>
 
@@ -1060,22 +1143,24 @@ export function AdminPanel({
 
           <div className="space-y-1.5">
             <label htmlFor="set-email" className="block text-xs font-medium text-zinc-300">
-              Support / takedown email
+              Contact / DMCA email
             </label>
             <input
               id="set-email"
               value={supportEmail}
               onChange={(e) => setSupportEmail(e.target.value)}
+              placeholder="contact@example.com"
               className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="set-announce" className="block text-xs font-medium text-zinc-300">
-              Footer announcement
+            <label htmlFor="set-ann" className="block text-xs font-medium text-zinc-300">
+              Footer / store announcement
             </label>
-            <input
-              id="set-announce"
+            <textarea
+              id="set-ann"
+              rows={2}
               value={announcement}
               onChange={(e) => setAnnouncement(e.target.value)}
               className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
@@ -1084,11 +1169,11 @@ export function AdminPanel({
 
           <div className="space-y-1.5">
             <label htmlFor="set-legal" className="block text-xs font-medium text-zinc-300">
-              Legal distribution disclaimer
+              Legal & copyright disclaimer
             </label>
             <textarea
               id="set-legal"
-              rows={3}
+              rows={4}
               value={legalNotice}
               onChange={(e) => setLegalNotice(e.target.value)}
               className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"

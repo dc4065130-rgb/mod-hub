@@ -1,15 +1,19 @@
+import {signInWithPopup, type User} from 'firebase/auth';
 import {type FormEvent, useEffect, useState} from 'react';
-import {CheckCircle2, Clock, Send, XCircle} from 'lucide-react';
+import {CheckCircle2, Clock, LogIn, Send, XCircle} from 'lucide-react';
 import {
   APP_CATEGORIES,
   type AppCategory,
   type AppRequest,
   type RequestStatus,
 } from '../../shared/types.ts';
-import {api} from '../lib/api.ts';
+import {auth, googleProvider} from '../lib/firebase.ts';
+import {fetchPublicRequests, submitAppRequest} from '../lib/firestoreStore.ts';
 import {formatRelativeDate} from '../lib/format.ts';
 
 interface RequestsViewProps {
+  user: User | null;
+  authReady: boolean;
   onSubmitted: () => void;
 }
 
@@ -23,7 +27,7 @@ const STATUS_META: Record<
   rejected: {label: 'Declined', textClass: 'text-rose-300'},
 };
 
-export function RequestsView({onSubmitted}: RequestsViewProps) {
+export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) {
   const [requests, setRequests] = useState<AppRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -34,13 +38,14 @@ export function RequestsView({onSubmitted}: RequestsViewProps) {
   const [details, setDetails] = useState('');
   const [contactHandle, setContactHandle] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState('');
   const [submitError, setSubmitError] = useState('');
 
   const loadRequests = async () => {
     try {
       setLoading(true);
-      const list = await api.listPublicRequests();
+      const list = await fetchPublicRequests();
       setRequests(list);
       setError('');
     } catch (err) {
@@ -54,13 +59,31 @@ export function RequestsView({onSubmitted}: RequestsViewProps) {
     void loadRequests();
   }, []);
 
+  const handleGoogleSignIn = async () => {
+    setSubmitError('');
+    setSigningIn(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Google sign-in failed.',
+      );
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      setSubmitError('Please sign in with Google to submit a request.');
+      return;
+    }
     setSubmitError('');
     setSubmitSuccess('');
     setSubmitting(true);
     try {
-      const created = await api.submitRequest({
+      const created = await submitAppRequest(user, {
         appName,
         category,
         requestedVersion: requestedVersion || 'Latest',
@@ -73,7 +96,7 @@ export function RequestsView({onSubmitted}: RequestsViewProps) {
       setDetails('');
       setContactHandle('');
       setSubmitSuccess(
-        `Request for "${created.appName}" submitted. Track its status below.`,
+        `Request for "${created.appName}" submitted and saved permanently.`,
       );
       onSubmitted();
     } catch (err) {
@@ -97,92 +120,123 @@ export function RequestsView({onSubmitted}: RequestsViewProps) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Submission Form */}
         <form
           onSubmit={handleSubmit}
           className="lg:col-span-5 rounded-2xl bg-[#13131C] border border-white/[0.07] p-6 space-y-4"
         >
           <h2 className="text-lg font-semibold text-white">Submit a request</h2>
 
-          <div className="space-y-1.5">
-            <label htmlFor="req-name" className="block text-xs font-medium text-zinc-300">
-              App name *
-            </label>
-            <input
-              id="req-name"
-              required
-              minLength={2}
-              maxLength={100}
-              value={appName}
-              onChange={(e) => setAppName(e.target.value)}
-              placeholder="e.g., PixelCanvas OSS"
-              className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label htmlFor="req-cat" className="block text-xs font-medium text-zinc-300">
-                Category
-              </label>
-              <select
-                id="req-cat"
-                value={category}
-                onChange={(e) => setCategory(e.target.value as AppCategory)}
-                className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+          {!authReady ? (
+            <div className="rounded-xl bg-[#0D0D14] p-4 text-xs text-zinc-400">
+              Checking sign-in status...
+            </div>
+          ) : !user ? (
+            <div className="rounded-xl bg-[#0D0D14] border border-white/[0.08] p-4 space-y-3">
+              <p className="text-xs leading-relaxed text-zinc-400">
+                Sign in with Google to submit a new request and protect the queue from spam. Browsing the queue is always public.
+              </p>
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={() => void handleGoogleSignIn()}
+                className="flex w-full min-h-[42px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-60 cursor-pointer"
               >
-                {APP_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+                <LogIn className="h-3.5 w-3.5" />
+                {signingIn ? 'Signing in...' : 'Sign in with Google'}
+              </button>
             </div>
-            <div className="space-y-1.5">
-              <label htmlFor="req-ver" className="block text-xs font-medium text-zinc-300">
-                Target version
-              </label>
-              <input
-                id="req-ver"
-                maxLength={40}
-                value={requestedVersion}
-                onChange={(e) => setRequestedVersion(e.target.value)}
-                placeholder="e.g., 2.4.0 or Latest"
-                className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
-              />
-            </div>
-          </div>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <label htmlFor="req-name" className="block text-xs font-medium text-zinc-300">
+                  App name *
+                </label>
+                <input
+                  id="req-name"
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  value={appName}
+                  onChange={(e) => setAppName(e.target.value)}
+                  placeholder="e.g., PixelCanvas OSS"
+                  className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+                />
+              </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="req-details" className="block text-xs font-medium text-zinc-300">
-              Requested features & details *
-            </label>
-            <textarea
-              id="req-details"
-              required
-              minLength={8}
-              maxLength={1000}
-              rows={4}
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-              placeholder="Describe the open-source license, link to source repository, or features you are looking for..."
-              className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none resize-none"
-            />
-          </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="req-cat" className="block text-xs font-medium text-zinc-300">
+                    Category
+                  </label>
+                  <select
+                    id="req-cat"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as AppCategory)}
+                    className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+                  >
+                    {APP_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="req-ver" className="block text-xs font-medium text-zinc-300">
+                    Target version
+                  </label>
+                  <input
+                    id="req-ver"
+                    maxLength={40}
+                    value={requestedVersion}
+                    onChange={(e) => setRequestedVersion(e.target.value)}
+                    placeholder="e.g., 2.4.0 or Latest"
+                    className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+                  />
+                </div>
+              </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="req-contact" className="block text-xs font-medium text-zinc-300">
-              Telegram handle (optional, private to admin)
-            </label>
-            <input
-              id="req-contact"
-              maxLength={60}
-              value={contactHandle}
-              onChange={(e) => setContactHandle(e.target.value)}
-              placeholder="@username"
-              className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
-            />
-          </div>
+              <div className="space-y-1.5">
+                <label htmlFor="req-details" className="block text-xs font-medium text-zinc-300">
+                  Requested features & details *
+                </label>
+                <textarea
+                  id="req-details"
+                  required
+                  minLength={8}
+                  maxLength={1000}
+                  rows={4}
+                  value={details}
+                  onChange={(e) => setDetails(e.target.value)}
+                  placeholder="Describe the open-source license, link to source repository, or features you are looking for..."
+                  className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none resize-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="req-contact" className="block text-xs font-medium text-zinc-300">
+                  Telegram handle (optional, private to admin)
+                </label>
+                <input
+                  id="req-contact"
+                  maxLength={60}
+                  value={contactHandle}
+                  onChange={(e) => setContactHandle(e.target.value)}
+                  placeholder="@username"
+                  className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                <Send className="h-4 w-4" />
+                {submitting ? 'Submitting...' : 'Submit request'}
+              </button>
+            </>
+          )}
 
           {submitError && (
             <p className="text-xs text-rose-300">{submitError}</p>
@@ -191,21 +245,11 @@ export function RequestsView({onSubmitted}: RequestsViewProps) {
             <p className="text-xs text-emerald-300">{submitSuccess}</p>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-60 transition-colors cursor-pointer"
-          >
-            <Send className="h-4 w-4" />
-            {submitting ? 'Submitting...' : 'Submit request'}
-          </button>
-
           <p className="text-[11px] leading-relaxed text-zinc-500">
             Requests for pirated software, cracked paid licenses, or copyrighted APKs without distribution rights will be declined.
           </p>
         </form>
 
-        {/* Public Status Board */}
         <section className="lg:col-span-7 space-y-4">
           <h2 className="text-lg font-semibold text-white">
             Community request status ({requests.length})

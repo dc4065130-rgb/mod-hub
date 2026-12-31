@@ -47,13 +47,24 @@ export function safeExternalHref(raw: string | undefined): string | null {
   }
 }
 
-export function triggerApkDownload(appId: string, suggestedName?: string): void {
+export function triggerApkDownload(
+  appId: string,
+  suggestedName?: string,
+  externalUrl?: string,
+): void {
+  const safeUrl = safeExternalHref(externalUrl);
   const link = document.createElement('a');
-  link.href = `/api/apps/${encodeURIComponent(appId)}/download`;
-  if (suggestedName) {
-    link.download = suggestedName;
+  if (safeUrl) {
+    link.href = safeUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+  } else {
+    link.href = `/api/apps/${encodeURIComponent(appId)}/download`;
+    if (suggestedName) {
+      link.download = suggestedName;
+    }
+    link.rel = 'noopener';
   }
-  link.rel = 'noopener';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

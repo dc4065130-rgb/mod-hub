@@ -1,0 +1,14 @@
+{
+  "adminCredential": null,
+  "settings": {
+    "storeName": "MOD HUB",
+    "telegramUrl": "https://t.me/modapp60",
+    "telegramLabel": "Join MOD HUB on Telegram",
+    "supportEmail": "community@modhub.example",
+    "announcementText": "All hosted packages are community-verified open-source, homebrew, or developer-authorized builds.",
+    "legalNotice": "MOD HUB exclusively distributes legally shareable Android APK files (open-source, homebrew, creative-commons, and developer-authorized modifications). We never host pirated software, cracked paid licenses, or copyrighted material without authorization."
+  },
+  "apps": [],
+  "updates": [],
+  "requests": []
+}

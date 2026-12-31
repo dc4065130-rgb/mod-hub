@@ -1,3 +1,4 @@
+import {onAuthStateChanged, type User} from 'firebase/auth';
 import {useCallback, useEffect, useState} from 'react';
 import {
   Bell,
@@ -15,7 +16,12 @@ import {
   type StoreStats,
   type UpdateNotification,
 } from '../shared/types.ts';
-import {api} from './lib/api.ts';
+import {auth} from './lib/firebase.ts';
+import {
+  DEFAULT_STORE_SETTINGS,
+  fetchStoreBootstrap,
+  recordAppDownloadCount,
+} from './lib/firestoreStore.ts';
 import {safeExternalHref, triggerApkDownload} from './lib/format.ts';
 import {
   appendDownloadHistory,
@@ -45,15 +51,6 @@ type ViewKey =
   | 'legal'
   | 'detail';
 
-const EMPTY_SETTINGS: StoreSettings = {
-  storeName: 'MOD HUB',
-  telegramUrl: 'https://t.me/modhub_official',
-  telegramLabel: 'Join MOD HUB on Telegram',
-  supportEmail: 'community@modhub.example',
-  announcementText: '',
-  legalNotice: '',
-};
-
 const EMPTY_STATS: StoreStats = {
   totalApps: 0,
   totalDownloads: 0,
@@ -61,15 +58,29 @@ const EMPTY_STATS: StoreStats = {
   pendingRequestsCount: 0,
 };
 
+function readableErrorMessage(err: unknown): string {
+  const raw = err instanceof Error ? err.message : 'Unable to reach MOD HUB database.';
+  try {
+    const parsed = JSON.parse(raw) as {error?: string};
+    if (parsed?.error) return parsed.error;
+  } catch {
+    // plain message
+  }
+  return raw;
+}
+
 export default function App() {
   const [view, setView] = useState<ViewKey>('home');
   const [activeAppId, setActiveAppId] = useState<string | null>(null);
   const [apps, setApps] = useState<ModApp[]>([]);
   const [updates, setUpdates] = useState<UpdateNotification[]>([]);
-  const [settings, setSettings] = useState<StoreSettings>(EMPTY_SETTINGS);
+  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
   const [stats, setStats] = useState<StoreStats>(EMPTY_STATS);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
 
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -80,9 +91,15 @@ export default function App() {
   const [lastSeenUpdateId, setLastSeenUpdateId] = useState<string>(() =>
     readLastSeenUpdateId(),
   );
-  // Admin session token held strictly in memory (never localStorage)
-  const [adminToken, setAdminToken] = useState<string | null>(null);
   const [toast, setToast] = useState<string>('');
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -93,16 +110,14 @@ export default function App() {
 
   const refreshStore = useCallback(async () => {
     try {
-      const payload = await api.bootstrap();
+      const payload = await fetchStoreBootstrap();
       setApps(payload.apps);
       setUpdates(payload.updates);
       setSettings(payload.settings);
       setStats(payload.stats);
       setLoadError('');
     } catch (err) {
-      setLoadError(
-        err instanceof Error ? err.message : 'Unable to reach MOD HUB server.',
-      );
+      setLoadError(readableErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -125,13 +140,14 @@ export default function App() {
   };
 
   const handleDownloadApp = (app: ModApp) => {
-    triggerApkDownload(app.id, app.apkFileName);
+    triggerApkDownload(app.id, app.apkFileName, app.apkDownloadUrl);
     const updatedHistory = appendDownloadHistory(app);
     setHistory(updatedHistory);
     setApps((prev) =>
       prev.map((a) => (a.id === app.id ? {...a, downloads: a.downloads + 1} : a)),
     );
     setStats((prev) => ({...prev, totalDownloads: prev.totalDownloads + 1}));
+    void recordAppDownloadCount(app.id, user);
     showToast(`Downloading ${app.name} v${app.version}`);
   };
 
@@ -181,7 +197,6 @@ export default function App() {
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 h-16 border-b border-white/[0.06] bg-[#09090D]/90 backdrop-blur-md">
         <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-8 px-5 sm:px-8">
-          {/* Zone 1: Single-element Brand Wordmark */}
           <button
             type="button"
             onClick={() => navigate('home')}
@@ -190,7 +205,6 @@ export default function App() {
             MOD HUB
           </button>
 
-          {/* Zone 2: 5 concise single-line text nav links */}
           <nav
             aria-label="Primary navigation"
             className="hidden lg:flex items-center gap-7 text-sm font-medium text-zinc-400"
@@ -216,7 +230,6 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action */}
           <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
@@ -353,7 +366,11 @@ export default function App() {
             onDownloadApp={handleDownloadApp}
           />
         ) : view === 'requests' ? (
-          <RequestsView onSubmitted={() => void refreshStore()} />
+          <RequestsView
+            user={user}
+            authReady={authReady}
+            onSubmitted={() => void refreshStore()}
+          />
         ) : view === 'library' ? (
           <LibraryView
             apps={apps}
@@ -369,8 +386,8 @@ export default function App() {
           <LegalView settings={settings} />
         ) : view === 'admin' ? (
           <AdminPanel
-            token={adminToken}
-            onTokenChange={setAdminToken}
+            user={user}
+            authReady={authReady}
             apps={apps}
             settings={settings}
             onDataChanged={refreshStore}
@@ -433,7 +450,7 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Mobile Fixed Bottom Navigation Bar (respects 15% mobile sticky cap) */}
+      {/* Mobile Fixed Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-14 border-t border-white/[0.08] bg-[#09090D]/95 backdrop-blur-md grid grid-cols-5"

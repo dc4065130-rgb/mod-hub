@@ -36,12 +36,14 @@ export interface ModApp {
   screenshots: string[];
   apkFileName: string;
   apkStoredName: string;
+  apkDownloadUrl?: string;
   sha256: string;
   downloads: number;
   rating: number;
   isTrending: boolean;
   isFeatured: boolean;
   legalNote: string;
+  ownerId?: string;
   createdAt: string;
   updatedAt: string;
   versionHistory: VersionEntry[];
@@ -51,6 +53,7 @@ export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'completed';
 
 export interface AppRequest {
   id: string;
+  authorId?: string;
   appName: string;
   category: AppCategory;
   requestedVersion: string;
