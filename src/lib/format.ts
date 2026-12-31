@@ -47,12 +47,30 @@ export function safeExternalHref(raw: string | undefined): string | null {
   }
 }
 
+export function normalizeDirectDownloadUrl(raw: string | undefined): string | null {
+  const safe = safeExternalHref(raw);
+  if (!safe) return null;
+  try {
+    const parsed = new URL(safe);
+    if (parsed.hostname === 'drive.google.com') {
+      const fileMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      const id = fileMatch?.[1] || parsed.searchParams.get('id');
+      if (id) {
+        return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+      }
+    }
+  } catch {
+    // return original safe URL below
+  }
+  return safe;
+}
+
 export function triggerApkDownload(
   appId: string,
   suggestedName?: string,
   externalUrl?: string,
 ): void {
-  const safeUrl = safeExternalHref(externalUrl);
+  const safeUrl = normalizeDirectDownloadUrl(externalUrl);
   const link = document.createElement('a');
   if (safeUrl) {
     link.href = safeUrl;
