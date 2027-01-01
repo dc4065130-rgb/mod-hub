@@ -244,7 +244,7 @@ service cloud.firestore {
         isValidId(data.id) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
         data.type in ['movie', 'series'] &&
-        data.category in ['Bollywood', 'South Hindi', 'Hollywood', 'Web Series', 'Upcoming'] &&
+        data.category in ['Bollywood', 'South Hindi', 'Hollywood', 'Web Series', 'Short Story', 'Upcoming'] &&
         data.language is string && data.language.size() <= 40 &&
         data.releaseDate is string && data.releaseDate.size() <= 40 &&
         data.ottPlatform is string && data.ottPlatform.size() <= 40 &&

@@ -157,6 +157,7 @@ export const MOVIE_CATEGORIES = [
   'South Hindi',
   'Hollywood',
   'Web Series',
+  'Short Story',
   'Upcoming',
 ] as const;
 
@@ -164,6 +165,8 @@ export type MovieCategory = (typeof MOVIE_CATEGORIES)[number];
 
 export const OTT_PLATFORMS = [
   'Theatres',
+  'Story TV',
+  'Quick TV',
   'Netflix',
   'Prime Video',
   'JioHotstar',
