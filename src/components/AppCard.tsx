@@ -1,6 +1,6 @@
 import {Download, Heart, Share2} from 'lucide-react';
 import type {ModApp} from '../../shared/types.ts';
-import {formatDownloadCount, formatRelativeDate} from '../lib/format.ts';
+import {formatDownloadCount, formatRelativeDate, getAppStatusBadge} from '../lib/format.ts';
 import {AppIcon} from './AppIcon.tsx';
 
 interface AppCardProps {
@@ -20,6 +20,7 @@ export function AppCard({
   onToggleFavorite,
   onShare,
 }: AppCardProps) {
+  const statusBadge = getAppStatusBadge(app);
   return (
     <article
       onClick={() => onOpen(app)}
@@ -43,9 +44,22 @@ export function AppCard({
             accentHue={app.accentHue}
           />
           <div className="min-w-0 flex-1 pt-0.5">
-            <h3 className="truncate font-semibold text-[15px] text-[#F4F3F8] group-hover:text-violet-200 transition-colors">
-              {app.name}
-            </h3>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h3 className="truncate font-semibold text-[15px] text-[#F4F3F8] group-hover:text-violet-200 transition-colors">
+                {app.name}
+              </h3>
+              {statusBadge && (
+                <span
+                  className={`shrink-0 text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.5 rounded ${
+                    statusBadge === 'NEW'
+                      ? 'bg-emerald-500/15 text-emerald-300'
+                      : 'bg-violet-500/20 text-violet-200'
+                  }`}
+                >
+                  {statusBadge}
+                </span>
+              )}
+            </div>
             <p className="mt-0.5 truncate text-xs text-zinc-400">
               {app.category}
             </p>
@@ -122,6 +136,7 @@ interface AppCompactRowProps {
 }
 
 export function AppCompactRow({index, app, onOpen, onDownload}: AppCompactRowProps) {
+  const statusBadge = getAppStatusBadge(app);
   return (
     <div
       onClick={() => onOpen(app)}
@@ -144,8 +159,21 @@ export function AppCompactRow({index, app, onOpen, onDownload}: AppCompactRowPro
         accentHue={app.accentHue}
       />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[15px] font-semibold text-[#F4F3F8] group-hover:text-violet-200 transition-colors">
-          {app.name}
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div className="truncate text-[15px] font-semibold text-[#F4F3F8] group-hover:text-violet-200 transition-colors">
+            {app.name}
+          </div>
+          {statusBadge && (
+            <span
+              className={`shrink-0 text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.5 rounded ${
+                statusBadge === 'NEW'
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'bg-violet-500/20 text-violet-200'
+              }`}
+            >
+              {statusBadge}
+            </span>
+          )}
         </div>
         <div className="mt-0.5 truncate text-xs text-zinc-400">
           {app.modFeatures[0] || app.category}

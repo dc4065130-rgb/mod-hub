@@ -94,7 +94,7 @@ service cloud.firestore {
           'version', 'minAndroid', 'fileSizeBytes', 'fileSizeLabel',
           'description', 'modFeatures', 'changelog', 'iconUrl', 'iconScale',
           'accentHue', 'screenshots', 'apkFileName', 'apkStoredName',
-          'apkDownloadUrl', 'sha256', 'downloads', 'rating', 'isTrending',
+          'apkDownloadUrl', 'mirrorDownloadUrl', 'sha256', 'downloads', 'rating', 'isTrending',
           'isFeatured', 'legalNote', 'releaseDate', 'ownerId', 'createdAt', 'updatedAt',
           'versionHistory'
         ]) &&
@@ -120,6 +120,7 @@ service cloud.firestore {
         data.apkFileName is string && data.apkFileName.size() <= 160 &&
         data.apkStoredName is string && data.apkStoredName.size() <= 160 &&
         isSafeHttpOrEmpty(data.apkDownloadUrl, 1000) &&
+        (!('mirrorDownloadUrl' in data) || isSafeHttpOrEmpty(data.mirrorDownloadUrl, 1000)) &&
         data.sha256 is string && data.sha256.size() <= 128 &&
         data.downloads is number && data.downloads >= 0 &&
         data.rating is number && data.rating >= 0 && data.rating <= 5 &&
@@ -265,7 +266,7 @@ service cloud.firestore {
               'version', 'minAndroid', 'fileSizeBytes', 'fileSizeLabel',
               'description', 'modFeatures', 'changelog', 'iconUrl', 'iconScale',
               'accentHue', 'screenshots', 'apkFileName', 'apkStoredName',
-              'apkDownloadUrl', 'sha256', 'downloads', 'rating', 'isTrending',
+              'apkDownloadUrl', 'mirrorDownloadUrl', 'sha256', 'downloads', 'rating', 'isTrending',
               'isFeatured', 'legalNote', 'releaseDate', 'updatedAt', 'versionHistory'
             ])
           ) ||

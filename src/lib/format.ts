@@ -104,3 +104,35 @@ export function buildWhatsAppShareUrl(text: string, url: string): string {
 export function buildTelegramShareUrl(text: string, url: string): string {
   return `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
 }
+
+/**
+ * Returns 'NEW' for apps published within the last 72 hours,
+ * 'UPDATED' for apps updated within 72 hours after initial publish,
+ * or null otherwise. Zero extra database reads required.
+ */
+export function getAppStatusBadge(app: {
+  createdAt: string;
+  updatedAt: string;
+  versionHistory?: unknown[];
+}): 'NEW' | 'UPDATED' | null {
+  const now = Date.now();
+  const windowMs = 72 * 60 * 60 * 1000;
+  const createdMs = new Date(app.createdAt).getTime();
+  const updatedMs = new Date(app.updatedAt).getTime();
+
+  const hasMultipleVersions = (app.versionHistory?.length || 0) > 1;
+  const meaningfullyUpdated =
+    Number.isFinite(updatedMs) &&
+    Number.isFinite(createdMs) &&
+    (hasMultipleVersions || updatedMs - createdMs > 5 * 60 * 1000) &&
+    now - updatedMs <= windowMs;
+
+  if (meaningfullyUpdated) {
+    return 'UPDATED';
+  }
+  if (Number.isFinite(createdMs) && now - createdMs <= windowMs) {
+    return 'NEW';
+  }
+  return null;
+}
+

@@ -20,6 +20,7 @@ import {
   formatDownloadCount,
   formatRelativeDate,
   formatShortDate,
+  getAppStatusBadge,
   safeExternalHref,
 } from '../lib/format.ts';
 import {AppCard, AppCompactRow} from './AppCard.tsx';
@@ -68,7 +69,7 @@ export function HomeView({
   onShare,
   onNavigate,
 }: HomeViewProps) {
-  const [sortBy, setSortBy] = useState<'latest' | 'popular' | 'updated'>('latest');
+  const [sortBy, setSortBy] = useState<'latest' | 'popular' | 'updated' | 'az'>('latest');
   const [activeSlide, setActiveSlide] = useState(0);
   const carouselRef = useRef<HTMLDivElement | null>(null);
 
@@ -140,6 +141,8 @@ export function HomeView({
         (a, b) =>
           new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
       );
+    } else if (sortBy === 'az') {
+      list.sort((a, b) => a.name.localeCompare(b.name));
     } else {
       list.sort(
         (a, b) =>
@@ -236,7 +239,9 @@ export function HomeView({
             ref={carouselRef}
             className="flex gap-4 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1 -mx-5 px-5 sm:mx-0 sm:px-0"
           >
-            {featuredSlides.map((app) => (
+            {featuredSlides.map((app) => {
+              const badge = getAppStatusBadge(app);
+              return (
               <article
                 key={app.id}
                 role="button"
@@ -252,13 +257,26 @@ export function HomeView({
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-[11px] font-medium tracking-wide text-violet-200">
-                      {app.isFeatured
-                        ? 'Featured release'
-                        : app.isTrending
-                          ? 'Trending now'
-                          : 'Spotlight'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-medium tracking-wide text-violet-200">
+                        {app.isFeatured
+                          ? 'Featured release'
+                          : app.isTrending
+                            ? 'Trending now'
+                            : 'Spotlight'}
+                      </span>
+                      {badge && (
+                        <span
+                          className={`text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.5 rounded ${
+                            badge === 'NEW'
+                              ? 'bg-emerald-500/20 text-emerald-200'
+                              : 'bg-violet-500/25 text-violet-100'
+                          }`}
+                        >
+                          {badge}
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[11px] font-mono tabular-nums text-zinc-300">
                       {formatShortDate(app.releaseDate || app.createdAt)}
                     </span>
@@ -306,7 +324,8 @@ export function HomeView({
                   </button>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
 
           {featuredSlides.length > 1 && (
@@ -411,13 +430,14 @@ export function HomeView({
             aria-label="Sort apps"
             value={sortBy}
             onChange={(e) =>
-              setSortBy(e.target.value as 'latest' | 'popular' | 'updated')
+              setSortBy(e.target.value as 'latest' | 'popular' | 'updated' | 'az')
             }
             className="min-h-[38px] rounded-xl bg-[#13131C] px-3.5 py-2 text-xs font-medium text-zinc-200 border border-white/[0.08] focus:border-violet-500 focus:outline-none cursor-pointer"
           >
             <option value="latest">Latest</option>
-            <option value="updated">Updated</option>
-            <option value="popular">Trending</option>
+            <option value="popular">Most Downloaded</option>
+            <option value="updated">Recently Updated</option>
+            <option value="az">A–Z</option>
           </select>
         </div>
 

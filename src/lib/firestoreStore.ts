@@ -164,6 +164,7 @@ function normalizeAppDoc(id: string, data: Record<string, unknown>): ModApp {
     apkFileName: String(data.apkFileName || `${id}.apk`),
     apkStoredName: String(data.apkStoredName || ''),
     apkDownloadUrl: String(data.apkDownloadUrl || ''),
+    mirrorDownloadUrl: String(data.mirrorDownloadUrl || ''),
     sha256: String(data.sha256 || ''),
     downloads: Number(data.downloads || 0),
     rating: Number(data.rating || 4.8),
@@ -428,6 +429,7 @@ export interface SaveAppInput {
   iconUrl: string;
   screenshots: string[];
   apkDownloadUrl: string;
+  mirrorDownloadUrl?: string;
   sha256: string;
   legalNote: string;
   releaseDate?: string;
@@ -458,6 +460,7 @@ export async function adminCreateApp(
     'Confirmed open-source, homebrew, or developer-authorized package.'
   ).slice(0, 300);
   const apkDownloadUrl = sanitizeHttpUrl(input.apkDownloadUrl, 1000);
+  const mirrorDownloadUrl = sanitizeHttpUrl(input.mirrorDownloadUrl || '', 1000);
   const sha256 = input.sha256.trim().slice(0, 128);
   const modFeatures = input.modFeatures
     .map((f) => f.trim().slice(0, 160))
@@ -516,6 +519,7 @@ export async function adminCreateApp(
     apkFileName,
     apkStoredName: '',
     apkDownloadUrl,
+    mirrorDownloadUrl,
     sha256,
     downloads: 0,
     rating: 4.8,
@@ -573,6 +577,12 @@ export async function adminUpdateApp(
   const legalNote = (input.legalNote.trim() || existingApp.legalNote).slice(0, 300);
   const apkDownloadUrl = sanitizeHttpUrl(
     input.apkDownloadUrl || existingApp.apkDownloadUrl || '',
+    1000,
+  );
+  const mirrorDownloadUrl = sanitizeHttpUrl(
+    input.mirrorDownloadUrl !== undefined
+      ? input.mirrorDownloadUrl
+      : existingApp.mirrorDownloadUrl || '',
     1000,
   );
   const sha256 = input.sha256.trim().slice(0, 128);
@@ -633,6 +643,7 @@ export async function adminUpdateApp(
     apkFileName: `${existingApp.slug}_v${version}.apk`.slice(0, 160),
     apkStoredName: existingApp.apkStoredName || '',
     apkDownloadUrl,
+    mirrorDownloadUrl,
     sha256,
     downloads: existingApp.downloads || 0,
     rating: existingApp.rating || 4.8,

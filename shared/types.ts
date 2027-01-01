@@ -37,6 +37,7 @@ export interface ModApp {
   apkFileName: string;
   apkStoredName: string;
   apkDownloadUrl?: string;
+  mirrorDownloadUrl?: string;
   sha256: string;
   downloads: number;
   rating: number;

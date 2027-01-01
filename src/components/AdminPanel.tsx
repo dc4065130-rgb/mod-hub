@@ -110,6 +110,7 @@ export function AdminPanel({
   const [minAndroid, setMinAndroid] = useState('Android 9.0+');
   const [fileSizeLabel, setFileSizeLabel] = useState('');
   const [apkDownloadUrl, setApkDownloadUrl] = useState('');
+  const [mirrorDownloadUrl, setMirrorDownloadUrl] = useState('');
   const [sha256, setSha256] = useState('');
   const [iconUrlInput, setIconUrlInput] = useState('');
   const [iconDataUrl, setIconDataUrl] = useState('');
@@ -351,6 +352,7 @@ export function AdminPanel({
     setMinAndroid('Android 9.0+');
     setFileSizeLabel('');
     setApkDownloadUrl('');
+    setMirrorDownloadUrl('');
     setSha256('');
     setIconUrlInput('');
     setIconDataUrl('');
@@ -376,6 +378,7 @@ export function AdminPanel({
     setMinAndroid(app.minAndroid);
     setFileSizeLabel(app.fileSizeLabel);
     setApkDownloadUrl(app.apkDownloadUrl || '');
+    setMirrorDownloadUrl(app.mirrorDownloadUrl || '');
     setSha256(app.sha256 || '');
     if (app.iconUrl.startsWith('data:image/')) {
       setIconDataUrl(app.iconUrl);
@@ -467,6 +470,7 @@ export function AdminPanel({
       iconUrl: finalIconUrl,
       screenshots: screenshotDataUrls,
       apkDownloadUrl,
+      mirrorDownloadUrl,
       sha256,
       legalNote,
       releaseDate,
@@ -1052,6 +1056,25 @@ export function AdminPanel({
             <p className="text-[11px] leading-relaxed text-zinc-400">
               Use a permanent link from GitHub Releases, Google Drive, MediaFire, Dropbox, or Archive.org so downloads never break when the server restarts.
             </p>
+            <div className="pt-2 space-y-1.5 border-t border-white/[0.08]">
+              <label
+                htmlFor="up-mirror-url"
+                className="block text-xs font-medium text-zinc-200"
+              >
+                Backup / Mirror link (optional)
+              </label>
+              <input
+                id="up-mirror-url"
+                type="url"
+                value={mirrorDownloadUrl}
+                onChange={(e) => setMirrorDownloadUrl(e.target.value)}
+                placeholder="https://www.mediafire.com/... or second Drive link"
+                className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2 text-xs font-mono text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+              />
+              <p className="text-[11px] text-zinc-400">
+                Shown as a Backup Link button when Google Drive is slow or hits a limit.
+              </p>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

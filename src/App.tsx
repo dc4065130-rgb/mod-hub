@@ -90,6 +90,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
 
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [browseSort, setBrowseSort] = useState<'latest' | 'popular' | 'updated' | 'az'>('latest');
   const [searchQuery, setSearchQuery] = useState('');
   const [favorites, setFavorites] = useState<string[]>(() => readFavorites());
   const [history, setHistory] = useState<LocalDownloadEntry[]>(() =>
@@ -200,8 +201,12 @@ export default function App() {
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
 
-  const handleDownloadApp = (app: ModApp) => {
-    triggerApkDownload(app.id, app.apkFileName, app.apkDownloadUrl);
+  const handleDownloadApp = (app: ModApp, useMirror = false) => {
+    const targetUrl =
+      useMirror && app.mirrorDownloadUrl
+        ? app.mirrorDownloadUrl
+        : app.apkDownloadUrl;
+    triggerApkDownload(app.id, app.apkFileName, targetUrl);
     const updatedHistory = appendDownloadHistory(app);
     setHistory(updatedHistory);
     setApps((prev) =>
@@ -209,7 +214,11 @@ export default function App() {
     );
     setStats((prev) => ({...prev, totalDownloads: prev.totalDownloads + 1}));
     void recordAppDownloadCount(app.id, user);
-    showToast(`Downloading ${app.name} v${app.version}`);
+    showToast(
+      useMirror
+        ? `Opening backup link for ${app.name} v${app.version}`
+        : `Downloading ${app.name} v${app.version}`,
+    );
   };
 
   const handleToggleFavorite = (appId: string) => {
@@ -384,19 +393,34 @@ export default function App() {
             </div>
 
             <div className="space-y-5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold text-white">
                   {selectedCategory === 'All' ? 'All packages' : selectedCategory}
                 </h2>
-                {selectedCategory !== 'All' && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategory('All')}
-                    className="text-xs font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
+                <div className="flex items-center gap-3">
+                  <select
+                    aria-label="Sort category apps"
+                    value={browseSort}
+                    onChange={(e) =>
+                      setBrowseSort(e.target.value as 'latest' | 'popular' | 'updated' | 'az')
+                    }
+                    className="min-h-[36px] rounded-xl bg-[#13131C] px-3 py-1.5 text-xs font-medium text-zinc-200 border border-white/[0.08] focus:border-violet-500 focus:outline-none cursor-pointer"
                   >
-                    Show all
-                  </button>
-                )}
+                    <option value="latest">Latest</option>
+                    <option value="popular">Most Downloaded</option>
+                    <option value="updated">Recently Updated</option>
+                    <option value="az">A–Z</option>
+                  </select>
+                  {selectedCategory !== 'All' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory('All')}
+                      className="text-xs font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
+                    >
+                      Show all
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {apps
@@ -405,6 +429,20 @@ export default function App() {
                       ? true
                       : a.category === selectedCategory,
                   )
+                  .sort((a, b) => {
+                    if (browseSort === 'popular') return b.downloads - a.downloads;
+                    if (browseSort === 'updated') {
+                      return (
+                        new Date(b.updatedAt).getTime() -
+                        new Date(a.updatedAt).getTime()
+                      );
+                    }
+                    if (browseSort === 'az') return a.name.localeCompare(b.name);
+                    return (
+                      new Date(b.createdAt).getTime() -
+                      new Date(a.createdAt).getTime()
+                    );
+                  })
                   .map((app) => (
                     <AppCard
                       key={app.id}

@@ -3,8 +3,11 @@ import {type FormEvent, useEffect, useState} from 'react';
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
+  ExternalLink,
   Flag,
   Heart,
   Send,
@@ -26,6 +29,7 @@ import {
   buildWhatsAppShareUrl,
   formatDownloadCount,
   formatShortDate,
+  getAppStatusBadge,
   safeExternalHref,
 } from '../lib/format.ts';
 import {AppCard} from './AppCard.tsx';
@@ -40,7 +44,7 @@ interface AppDetailViewProps {
   isFavorite: boolean;
   onBack: () => void;
   onOpenApp: (app: ModApp) => void;
-  onDownload: (app: ModApp) => void;
+  onDownload: (app: ModApp, useMirror?: boolean) => void;
   onToggleFavorite: (appId: string) => void;
   onShare: (app: ModApp) => void;
   onToast: (message: string) => void;
@@ -63,6 +67,7 @@ export function AppDetailView({
   const [copiedHash, setCopiedHash] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
 
   // Star Rating State
   const [ratingSummary, setRatingSummary] = useState<AppRatingsSummary>({
@@ -81,6 +86,8 @@ export function AppDetailView({
   const [reportError, setReportError] = useState('');
 
   const telegramHref = safeExternalHref(settings.telegramUrl);
+  const mirrorHref = safeExternalHref(app.mirrorDownloadUrl);
+  const statusBadge = getAppStatusBadge(app);
   const shareUrl = buildAppShareUrl(app);
   const shareText = `Check out ${app.name} v${app.version} on MOD HUB`;
   const whatsappShareHref = buildWhatsAppShareUrl(shareText, shareUrl);
@@ -219,8 +226,21 @@ export function AppDetailView({
               accentHue={app.accentHue}
             />
             <div className="space-y-2 min-w-0">
-              <div className="text-xs font-medium text-violet-300">
-                {app.category}
+              <div className="flex items-center gap-2">
+                <div className="text-xs font-medium text-violet-300">
+                  {app.category}
+                </div>
+                {statusBadge && (
+                  <span
+                    className={`text-[10px] font-bold tracking-wider uppercase px-1.5 py-0.5 rounded ${
+                      statusBadge === 'NEW'
+                        ? 'bg-emerald-500/15 text-emerald-300'
+                        : 'bg-violet-500/20 text-violet-200'
+                    }`}
+                  >
+                    {statusBadge}
+                  </span>
+                )}
               </div>
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
                 {app.name}
@@ -430,6 +450,17 @@ export function AppDetailView({
               )}
             </button>
 
+            {mirrorHref && (
+              <button
+                type="button"
+                onClick={() => onDownload(app, true)}
+                className="flex w-full min-h-[42px] items-center justify-center gap-2 rounded-xl border border-violet-500/35 bg-violet-500/10 px-4 py-2.5 text-xs font-semibold text-violet-100 hover:bg-violet-500/20 active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Backup Download Link (Mirror)
+              </button>
+            )}
+
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
@@ -571,6 +602,34 @@ export function AppDetailView({
                   </div>
                 )}
               </dl>
+            </div>
+
+            <div className="rounded-xl bg-[#0D0D14] border border-white/[0.06] overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setInstallGuideOpen((v) => !v)}
+                className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left text-xs font-semibold text-zinc-200 hover:bg-white/[0.03] transition-colors cursor-pointer"
+              >
+                <span>How to install APK</span>
+                {installGuideOpen ? (
+                  <ChevronUp className="h-4 w-4 text-zinc-400 shrink-0" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-zinc-400 shrink-0" />
+                )}
+              </button>
+              {installGuideOpen && (
+                <ol className="px-3.5 pb-3.5 pt-0.5 space-y-2 text-xs leading-relaxed text-zinc-400 border-t border-white/[0.05]">
+                  <li>
+                    <span className="text-violet-300 font-semibold">1.</span> Tap <span className="text-zinc-200">Download APK</span> (if slow or limit reached, tap <span className="text-zinc-200">Backup Download Link</span>).
+                  </li>
+                  <li>
+                    <span className="text-violet-300 font-semibold">2.</span> Open the downloaded <span className="font-mono text-zinc-300">.apk</span> file from your notifications or File Manager.
+                  </li>
+                  <li>
+                    <span className="text-violet-300 font-semibold">3.</span> If Android asks, allow <span className="text-zinc-200">Install unknown apps</span> once for your browser, then tap <span className="text-zinc-200">Install</span>.
+                  </li>
+                </ol>
+              )}
             </div>
 
             <div className="rounded-xl bg-[#0D0D14] p-3.5 text-xs leading-relaxed text-zinc-400 flex items-start gap-2.5">
