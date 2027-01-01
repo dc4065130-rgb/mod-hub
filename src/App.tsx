@@ -30,10 +30,12 @@ import {
 import {
   appendDownloadHistory,
   clearDownloadHistory,
+  readCachedCatalog,
   readDownloadHistory,
   readFavorites,
   readLastSeenUpdateId,
   readTelegramPopupDismissed,
+  writeCachedCatalog,
   writeFavorites,
   writeLastSeenUpdateId,
   writeTelegramPopupDismissed,
@@ -76,14 +78,31 @@ function readableErrorMessage(err: unknown): string {
   return raw;
 }
 
+function isTransientOfflineError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('client is offline') ||
+    lower.includes('unavailable') ||
+    lower.includes('could not reach cloud firestore') ||
+    lower.includes('network')
+  );
+}
+
 export default function App() {
+  const [cachedCatalog] = useState(() => readCachedCatalog());
   const [view, setView] = useState<ViewKey>('home');
   const [activeAppId, setActiveAppId] = useState<string | null>(null);
-  const [apps, setApps] = useState<ModApp[]>([]);
-  const [updates, setUpdates] = useState<UpdateNotification[]>([]);
-  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
-  const [stats, setStats] = useState<StoreStats>(EMPTY_STATS);
-  const [loading, setLoading] = useState(true);
+  const [apps, setApps] = useState<ModApp[]>(() => cachedCatalog?.apps || []);
+  const [updates, setUpdates] = useState<UpdateNotification[]>(
+    () => cachedCatalog?.updates || [],
+  );
+  const [settings, setSettings] = useState<StoreSettings>(
+    () => cachedCatalog?.settings || DEFAULT_STORE_SETTINGS,
+  );
+  const [stats, setStats] = useState<StoreStats>(
+    () => cachedCatalog?.stats || EMPTY_STATS,
+  );
+  const [loading, setLoading] = useState(!cachedCatalog);
   const [loadError, setLoadError] = useState('');
 
   const [authReady, setAuthReady] = useState(false);
@@ -118,7 +137,10 @@ export default function App() {
     }, 2800);
   }, []);
 
-  const refreshStore = useCallback(async () => {
+  const hasAppsRef = useRef(Boolean(cachedCatalog?.apps?.length));
+  const retryTimerRef = useRef<number | null>(null);
+
+  const refreshStore = useCallback(async (isAutoRetry = false) => {
     try {
       const payload = await fetchStoreBootstrap();
       setApps(payload.apps);
@@ -126,8 +148,27 @@ export default function App() {
       setSettings(payload.settings);
       setStats(payload.stats);
       setLoadError('');
+      hasAppsRef.current = payload.apps.length > 0;
+      writeCachedCatalog(payload);
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
     } catch (err) {
-      setLoadError(readableErrorMessage(err));
+      const msg = readableErrorMessage(err);
+      const transient = isTransientOfflineError(msg);
+      if (transient && hasAppsRef.current) {
+        // Keep cached catalog visible silently while connectivity recovers
+        setLoadError('');
+      } else {
+        setLoadError(msg);
+      }
+      if (transient && !isAutoRetry && retryTimerRef.current === null) {
+        retryTimerRef.current = window.setTimeout(() => {
+          retryTimerRef.current = null;
+          void refreshStore(true);
+        }, 4000);
+      }
     } finally {
       setLoading(false);
     }
@@ -135,6 +176,17 @@ export default function App() {
 
   useEffect(() => {
     void refreshStore();
+    const handleOnline = () => {
+      void refreshStore(true);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
   }, [refreshStore]);
 
   // Deep-link support for shared URLs (?app=slug-or-id)
