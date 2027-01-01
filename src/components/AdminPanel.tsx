@@ -1,4 +1,12 @@
-import {signInWithPopup, signOut, type User} from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {type FormEvent, useEffect, useState} from 'react';
 import {
   CheckCircle2,
@@ -80,7 +88,11 @@ export function AdminPanel({
   const [isAdmin, setIsAdmin] = useState(false);
   const [checkingRole, setCheckingRole] = useState(true);
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [emailInput, setEmailInput] = useState(BOOTSTRAPPED_ADMIN_EMAIL);
+  const [passwordInput, setPasswordInput] = useState('');
 
   const [tab, setTab] = useState<AdminTab>(() =>
     apps.length === 0 ? 'upload' : 'apps',
@@ -193,13 +205,124 @@ export function AdminPanel({
     }
   }, [isAdmin, user]);
 
+  const mapFirebaseAuthError = (err: unknown, fallback: string): string => {
+    const code =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as {code: unknown}).code)
+        : '';
+    if (code === 'auth/operation-not-allowed') {
+      return 'Email/Password login is not enabled yet. In Firebase Console → Authentication → Sign-in method, turn ON "Email/Password", then try again.';
+    }
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
+      return 'Wrong password (or no password set yet for this Google account). Tap "Set / Forgot password" to create a password by email.';
+    }
+    if (code === 'auth/user-not-found') {
+      return 'No password account found for this email. Switch to "Create account" or use "Set / Forgot password".';
+    }
+    if (code === 'auth/email-already-in-use') {
+      return 'This email already exists — switch to "Sign in" and tap "Set / Forgot password" if needed.';
+    }
+    if (code === 'auth/weak-password') {
+      return 'Password must be at least 6 characters long.';
+    }
+    if (code === 'auth/too-many-requests') {
+      return 'Too many attempts. Please wait a minute and try again.';
+    }
+    if (code === 'auth/popup-blocked' || code === 'auth/popup-closed-by-user') {
+      return 'Google Sign-In popup was blocked or closed. Use Email & Password above inside the APK!';
+    }
+    return formatReadableError(err, fallback);
+  };
+
+  const handleEmailAuth = async (e: FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthNotice('');
+    const cleanEmail = emailInput.trim();
+    if (!cleanEmail || !passwordInput) {
+      setAuthError('Please enter both your email and password.');
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      if (authMode === 'signup') {
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, passwordInput);
+        if (!cred.user.emailVerified) {
+          await sendEmailVerification(cred.user);
+          setAuthNotice('Account created! Check your Gmail inbox and click the verification link, then tap "I verified".');
+        }
+      } else {
+        await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
+      }
+      setPasswordInput('');
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err, 'Sign-in failed.'));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setAuthError('');
+    setAuthNotice('');
+    const cleanEmail = emailInput.trim();
+    if (!cleanEmail) {
+      setAuthError('Enter your email address first.');
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+      setAuthNotice(`Password link sent to ${cleanEmail}! Check your Gmail inbox (and Spam folder), set your password, then sign in right here inside the app.`);
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err, 'Could not send password email.'));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!user) return;
+    setAuthError('');
+    setAuthNotice('');
+    setAuthBusy(true);
+    try {
+      await sendEmailVerification(user);
+      setAuthNotice(`Verification email sent to ${user.email}. Click the link in Gmail, then tap "I verified — refresh".`);
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err, 'Could not send verification email.'));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    if (!user) return;
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      await user.reload();
+      await user.getIdToken(true);
+      const ok = await checkIsAdminUser(auth.currentUser);
+      setIsAdmin(ok);
+      if (!auth.currentUser?.emailVerified) {
+        setAuthError('Email is still not verified yet. Please click the link inside Gmail first.');
+      }
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err, 'Could not refresh status.'));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     setAuthError('');
+    setAuthNotice('');
     setAuthBusy(true);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setAuthError(formatReadableError(err, 'Google sign-in failed.'));
+      setAuthError(mapFirebaseAuthError(err, 'Google sign-in failed.'));
     } finally {
       setAuthBusy(false);
     }
@@ -207,6 +330,7 @@ export function AdminPanel({
 
   const handleLogout = async () => {
     setAuthError('');
+    setAuthNotice('');
     try {
       await signOut(auth);
       setIsAdmin(false);
@@ -471,8 +595,8 @@ export function AdminPanel({
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-md py-8 animate-enter">
-        <div className="rounded-3xl bg-[#13131C] border border-white/[0.08] p-8 space-y-6">
+      <div className="mx-auto max-w-md py-6 animate-enter">
+        <div className="rounded-3xl bg-[#13131C] border border-white/[0.08] p-7 sm:p-8 space-y-5">
           <div className="space-y-2">
             <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
               <Lock className="h-5 w-5" />
@@ -481,29 +605,183 @@ export function AdminPanel({
               Admin sign in
             </h1>
             <p className="text-sm leading-relaxed text-zinc-400">
-              Sign in once with your admin Google account ({BOOTSTRAPPED_ADMIN_EMAIL}) to manage permanently saved apps, updates, requests, and Telegram settings.
+              Sign in directly inside the app using Email &amp; Password — works smoothly inside the Android APK without Chrome.
             </p>
           </div>
 
+          <div className="flex items-center gap-1 rounded-xl bg-[#0D0D14] p-1 border border-white/[0.06]">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('signin');
+                setAuthError('');
+                setAuthNotice('');
+              }}
+              className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                authMode === 'signin'
+                  ? 'bg-violet-600 text-white'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('signup');
+                setAuthError('');
+                setAuthNotice('');
+              }}
+              className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                authMode === 'signup'
+                  ? 'bg-violet-600 text-white'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              Create account
+            </button>
+          </div>
+
           {authError && (
-            <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-200">
+            <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs leading-relaxed text-rose-200">
               {authError}
             </div>
           )}
+          {authNotice && (
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2.5 text-xs leading-relaxed text-emerald-200">
+              {authNotice}
+            </div>
+          )}
+
+          <form onSubmit={handleEmailAuth} className="space-y-3.5">
+            <div className="space-y-1.5">
+              <label htmlFor="admin-email" className="block text-xs font-medium text-zinc-300">
+                Admin email
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder={BOOTSTRAPPED_ADMIN_EMAIL}
+                className="w-full min-h-[44px] rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="admin-password" className="block text-xs font-medium text-zinc-300">
+                  Password
+                </label>
+                {authMode === 'signin' && (
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void handleResetPassword()}
+                    className="text-[11px] font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
+                  >
+                    Set / Forgot password?
+                  </button>
+                )}
+              </div>
+              <input
+                id="admin-password"
+                type="password"
+                autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'}
+                required
+                minLength={6}
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Enter password (min 6 characters)"
+                className="w-full min-h-[44px] rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={authBusy}
+              className="flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              <LogIn className="h-4 w-4" />
+              {authBusy
+                ? 'Please wait...'
+                : authMode === 'signup'
+                  ? 'Create admin account'
+                  : 'Sign in inside app'}
+            </button>
+          </form>
+
+          <div className="flex items-center gap-3 text-[11px] text-zinc-500">
+            <span className="h-px flex-1 bg-white/[0.08]" />
+            <span>or in Chrome browser</span>
+            <span className="h-px flex-1 bg-white/[0.08]" />
+          </div>
 
           <button
             type="button"
             disabled={authBusy}
             onClick={() => void handleGoogleSignIn()}
-            className="flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-60 transition-colors cursor-pointer"
+            className="flex w-full min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08] disabled:opacity-60 transition-colors cursor-pointer"
           >
-            <LogIn className="h-4 w-4" />
-            {authBusy ? 'Opening Google Sign-In...' : 'Continue with Google'}
+            Continue with Google
           </button>
 
           <p className="text-[11px] leading-relaxed text-zinc-500">
-            No passwords to reset — all published apps and settings stay safely stored in Cloud Firestore even if the server restarts.
+            First time using APK login? Tap <span className="text-zinc-300">Set / Forgot password?</span> once to create your app password via Gmail, then stay signed in permanently inside the APK.
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user.emailVerified) {
+    return (
+      <div className="mx-auto max-w-md py-8 animate-enter">
+        <div className="rounded-3xl bg-[#13131C] border border-amber-500/30 p-8 space-y-5 text-center">
+          <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300">
+            <Lock className="h-5 w-5" />
+          </div>
+          <h1 className="text-xl font-bold text-white">Verify your email</h1>
+          <p className="text-sm leading-relaxed text-zinc-400">
+            Signed in as <span className="text-white">{user.email}</span>. Click the verification link sent to your Gmail inbox once to unlock full admin access.
+          </p>
+          {authError && (
+            <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-200">
+              {authError}
+            </div>
+          )}
+          {authNotice && (
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2.5 text-xs text-emerald-200">
+              {authNotice}
+            </div>
+          )}
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={() => void handleRefreshVerification()}
+              className="min-h-[44px] w-full rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-60 cursor-pointer"
+            >
+              I verified — refresh
+            </button>
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={() => void handleResendVerification()}
+              className="min-h-[42px] w-full rounded-xl border border-white/[0.12] px-4 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/[0.06] cursor-pointer"
+            >
+              Send verification email again
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="min-h-[40px] w-full text-xs text-zinc-400 hover:text-white cursor-pointer"
+            >
+              Sign out
+            </button>
+          </div>
         </div>
       </div>
     );
