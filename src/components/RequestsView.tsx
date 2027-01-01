@@ -1,6 +1,6 @@
 import {signInWithPopup, type User} from 'firebase/auth';
 import {type FormEvent, useEffect, useState} from 'react';
-import {CheckCircle2, Clock, LogIn, Send, XCircle} from 'lucide-react';
+import {CheckCircle2, Clock, LogIn, Send, ThumbsUp, XCircle} from 'lucide-react';
 import {
   APP_CATEGORIES,
   type AppCategory,
@@ -8,7 +8,12 @@ import {
   type RequestStatus,
 } from '../../shared/types.ts';
 import {auth, googleProvider} from '../lib/firebase.ts';
-import {fetchPublicRequests, submitAppRequest} from '../lib/firestoreStore.ts';
+import {
+  fetchPublicRequests,
+  fetchUserUpvotedRequestIds,
+  submitAppRequest,
+  toggleRequestUpvote,
+} from '../lib/firestoreStore.ts';
 import {formatRelativeDate} from '../lib/format.ts';
 
 interface RequestsViewProps {
@@ -31,6 +36,10 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
   const [requests, setRequests] = useState<AppRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [sortBy, setSortBy] = useState<'votes' | 'newest'>('votes');
+  const [upvotedIds, setUpvotedIds] = useState<string[]>([]);
+  const [votingId, setVotingId] = useState<string | null>(null);
+  const [voteNotice, setVoteNotice] = useState('');
 
   const [appName, setAppName] = useState('');
   const [category, setCategory] = useState<AppCategory>('Games MOD APK');
@@ -48,6 +57,15 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
       const list = await fetchPublicRequests();
       setRequests(list);
       setError('');
+      if (user && user.emailVerified) {
+        const voted = await fetchUserUpvotedRequestIds(
+          user,
+          list.map((r) => r.id),
+        );
+        setUpvotedIds(voted);
+      } else {
+        setUpvotedIds([]);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load requests.');
     } finally {
@@ -57,7 +75,81 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
 
   useEffect(() => {
     void loadRequests();
-  }, []);
+  }, [user?.uid, user?.emailVerified]);
+
+  const handleToggleVote = async (req: AppRequest) => {
+    setVoteNotice('');
+    let activeUser = user;
+    if (!activeUser) {
+      try {
+        setVotingId(req.id);
+        const cred = await signInWithPopup(auth, googleProvider);
+        activeUser = cred.user;
+      } catch {
+        setVoteNotice(
+          'Sign in first to upvote (in APK, sign in once via Admin Panel).',
+        );
+        setVotingId(null);
+        return;
+      }
+    }
+    if (!activeUser.emailVerified) {
+      setVoteNotice('Please verify your email before upvoting requests.');
+      setVotingId(null);
+      return;
+    }
+
+    const alreadyVoted = upvotedIds.includes(req.id);
+    setVotingId(req.id);
+    setUpvotedIds((prev) =>
+      alreadyVoted ? prev.filter((id) => id !== req.id) : [...prev, req.id],
+    );
+    setRequests((prev) =>
+      prev.map((item) =>
+        item.id === req.id
+          ? {
+              ...item,
+              upvoteCount: Math.max(
+                0,
+                (item.upvoteCount || 0) + (alreadyVoted ? -1 : 1),
+              ),
+            }
+          : item,
+      ),
+    );
+    try {
+      await toggleRequestUpvote(req.id, activeUser, alreadyVoted);
+    } catch {
+      // Revert optimistic update on failure
+      setUpvotedIds((prev) =>
+        alreadyVoted ? [...prev, req.id] : prev.filter((id) => id !== req.id),
+      );
+      setRequests((prev) =>
+        prev.map((item) =>
+          item.id === req.id
+            ? {
+                ...item,
+                upvoteCount: Math.max(
+                  0,
+                  (item.upvoteCount || 0) + (alreadyVoted ? 1 : -1),
+                ),
+              }
+            : item,
+        ),
+      );
+      setVoteNotice('Could not save vote right now. Please try again.');
+    } finally {
+      setVotingId(null);
+    }
+  };
+
+  const sortedRequests = [...requests].sort((a, b) => {
+    if (sortBy === 'votes') {
+      const diff = (b.upvoteCount || 0) - (a.upvoteCount || 0);
+      if (diff !== 0) return diff;
+    }
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
 
   const handleGoogleSignIn = async () => {
     setSubmitError('');
@@ -251,22 +343,46 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
         </form>
 
         <section className="lg:col-span-7 space-y-4">
-          <h2 className="text-lg font-semibold text-white">
-            Community request status ({requests.length})
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-white">
+              Community request status ({requests.length})
+            </h2>
+            <select
+              aria-label="Sort requests"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'votes' | 'newest')}
+              className="min-h-[36px] rounded-xl bg-[#13131C] px-3 py-1.5 text-xs font-medium text-zinc-200 border border-white/[0.08] focus:border-violet-500 focus:outline-none cursor-pointer"
+            >
+              <option value="votes">Most Voted</option>
+              <option value="newest">Newest</option>
+            </select>
+          </div>
+
+          {voteNotice && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 px-3.5 py-2 text-xs text-amber-200">
+              {voteNotice}
+            </div>
+          )}
 
           {loading ? (
-            <div className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-8 text-sm text-zinc-400">
-              Loading request queue...
+            <div className="space-y-3" aria-label="Loading request queue">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="h-28 rounded-2xl bg-[#13131C] border border-white/[0.06] skeleton-shimmer"
+                />
+              ))}
             </div>
           ) : error ? (
             <div className="rounded-2xl bg-[#13131C] border border-rose-500/30 p-6 text-sm text-rose-200">
               {error}
             </div>
-          ) : requests.length > 0 ? (
+          ) : sortedRequests.length > 0 ? (
             <div className="space-y-3">
-              {requests.map((req) => {
+              {sortedRequests.map((req) => {
                 const meta = STATUS_META[req.status];
+                const isUpvoted = upvotedIds.includes(req.id);
+                const votes = req.upvoteCount || 0;
                 const StatusIcon =
                   req.status === 'completed' || req.status === 'approved'
                     ? CheckCircle2
@@ -276,10 +392,10 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
                 return (
                   <article
                     key={req.id}
-                    className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-5 space-y-2.5"
+                    className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-5 space-y-3"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <h3 className="text-sm font-semibold text-white">
                           {req.appName}
                         </h3>
@@ -297,6 +413,25 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
                     <p className="text-sm leading-relaxed text-zinc-300">
                       {req.details}
                     </p>
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <button
+                        type="button"
+                        disabled={votingId === req.id}
+                        onClick={() => void handleToggleVote(req)}
+                        aria-label={`Upvote ${req.appName}`}
+                        className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 disabled:opacity-60 cursor-pointer ${
+                          isUpvoted
+                            ? 'bg-violet-600/25 border-violet-500/50 text-violet-100'
+                            : 'bg-[#0D0D14] border-white/[0.08] text-zinc-300 hover:border-violet-500/35 hover:text-white'
+                        }`}
+                      >
+                        <ThumbsUp
+                          className={`h-3.5 w-3.5 ${isUpvoted ? 'fill-current' : ''}`}
+                        />
+                        <span className="font-mono tabular-nums">{votes}</span>
+                        <span>{isUpvoted ? 'Voted' : 'Upvote'}</span>
+                      </button>
+                    </div>
                     {req.adminNote && (
                       <div className="rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-xs text-zinc-300">
                         <span className="font-medium text-violet-300">Admin note: </span>

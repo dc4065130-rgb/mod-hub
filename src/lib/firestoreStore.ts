@@ -42,6 +42,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   legalNotice:
     'MOD HUB exclusively distributes legally shareable Android APK files (open-source, homebrew, creative-commons, and developer-authorized modifications). We never host pirated software, cracked paid licenses, or copyrighted material without authorization.',
   showTelegramPopup: true,
+  showAnnouncementBanner: false,
+  announcementBannerText: '',
 };
 
 function toIsoString(val: unknown): string {
@@ -212,6 +214,7 @@ function normalizeRequestDoc(
     details: String(data.details || ''),
     status: (data.status as RequestStatus) || 'pending',
     adminNote: String(data.adminNote || ''),
+    upvoteCount: Number(data.upvoteCount || 0),
     createdAt: toIsoString(data.createdAt),
     updatedAt: toIsoString(data.updatedAt),
   };
@@ -255,6 +258,11 @@ export async function fetchStoreBootstrap(): Promise<BootstrapPayload> {
         legalNotice: String(d.legalNotice || DEFAULT_STORE_SETTINGS.legalNotice),
         showTelegramPopup:
           typeof d.showTelegramPopup === 'boolean' ? d.showTelegramPopup : true,
+        showAnnouncementBanner:
+          typeof d.showAnnouncementBanner === 'boolean'
+            ? d.showAnnouncementBanner
+            : false,
+        announcementBannerText: String(d.announcementBannerText || ''),
       };
     }
   } catch (err) {
@@ -368,6 +376,7 @@ export async function submitAppRequest(
     details,
     status: 'pending',
     adminNote: '',
+    upvoteCount: 0,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -396,9 +405,60 @@ export async function submitAppRequest(
     details,
     status: 'pending',
     adminNote: '',
+    upvoteCount: 0,
     createdAt: now,
     updatedAt: now,
   };
+}
+
+export async function fetchUserUpvotedRequestIds(
+  user: User | null,
+  requestIds: string[],
+): Promise<string[]> {
+  if (!user || !user.emailVerified || requestIds.length === 0) return [];
+  const checks = await Promise.all(
+    requestIds.slice(0, 50).map(async (id) => {
+      try {
+        const snap = await getDoc(doc(db, 'requests', id, 'upvotes', user.uid));
+        return snap.exists() ? id : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return checks.filter((id): id is string => id !== null);
+}
+
+export async function toggleRequestUpvote(
+  requestId: string,
+  user: User,
+  currentlyUpvoted: boolean,
+): Promise<void> {
+  const path = `requests/${requestId}`;
+  const batch = writeBatch(db);
+  const voteRef = doc(db, 'requests', requestId, 'upvotes', user.uid);
+  const reqRef = doc(db, 'requests', requestId);
+
+  if (currentlyUpvoted) {
+    batch.delete(voteRef);
+    batch.update(reqRef, {
+      upvoteCount: increment(-1),
+    });
+  } else {
+    batch.set(voteRef, {
+      userId: user.uid,
+      createdAt: serverTimestamp(),
+    });
+    batch.update(reqRef, {
+      upvoteCount: increment(1),
+    });
+  }
+
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
 }
 
 export async function recordAppDownloadCount(
@@ -784,6 +844,13 @@ export async function adminSaveSettings(
       .slice(0, 800),
     showTelegramPopup:
       typeof next.showTelegramPopup === 'boolean' ? next.showTelegramPopup : true,
+    showAnnouncementBanner:
+      typeof next.showAnnouncementBanner === 'boolean'
+        ? next.showAnnouncementBanner
+        : false,
+    announcementBannerText: (next.announcementBannerText ?? '')
+      .trim()
+      .slice(0, 160),
   };
   try {
     await setDoc(doc(db, 'settings', 'public'), {

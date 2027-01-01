@@ -5,6 +5,7 @@ import {
   Bell,
   Calendar,
   Download,
+  Megaphone,
   Search,
   Send,
   X,
@@ -71,6 +72,7 @@ export function HomeView({
 }: HomeViewProps) {
   const [sortBy, setSortBy] = useState<'latest' | 'popular' | 'updated' | 'az'>('latest');
   const [activeSlide, setActiveSlide] = useState(0);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const carouselRef = useRef<HTMLDivElement | null>(null);
 
   const featuredSlides = useMemo(() => {
@@ -161,8 +163,37 @@ export function HomeView({
     [apps],
   );
 
+  const bannerText = (settings.announcementBannerText || '').trim();
+  const showTopBanner =
+    Boolean(settings.showAnnouncementBanner) &&
+    bannerText.length > 0 &&
+    !bannerDismissed &&
+    !isFiltering;
+
   return (
     <div className="space-y-8 lg:space-y-11 animate-enter">
+      {/* Admin-Controlled Top Announcement Strip */}
+      {showTopBanner && (
+        <div className="rounded-2xl bg-gradient-to-r from-violet-600/25 via-[#1C1833] to-violet-600/15 border border-violet-400/30 px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-500/25 text-violet-200">
+              <Megaphone className="h-4 w-4" />
+            </span>
+            <p className="text-xs sm:text-sm font-medium text-violet-50 leading-snug">
+              {bannerText}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss announcement"
+            onClick={() => setBannerDismissed(true)}
+            className="p-1.5 rounded-lg text-violet-200/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* Compact Header + Search Row */}
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>

@@ -85,6 +85,7 @@ export interface AppRequest {
   contactHandle?: string;
   status: RequestStatus;
   adminNote: string;
+  upvoteCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -110,6 +111,8 @@ export interface StoreSettings {
   announcementText: string;
   legalNotice: string;
   showTelegramPopup?: boolean;
+  showAnnouncementBanner?: boolean;
+  announcementBannerText?: string;
 }
 
 export interface StoreStats {

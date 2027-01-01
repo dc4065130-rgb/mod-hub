@@ -68,7 +68,8 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'storeName', 'telegramUrl', 'telegramLabel',
-          'supportEmail', 'announcementText', 'legalNotice', 'showTelegramPopup', 'updatedAt'
+          'supportEmail', 'announcementText', 'legalNotice', 'showTelegramPopup',
+          'showAnnouncementBanner', 'announcementBannerText', 'updatedAt'
         ]) &&
         data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 80 &&
         isSafeHttpOrEmpty(data.telegramUrl, 300) &&
@@ -77,6 +78,8 @@ service cloud.firestore {
         data.announcementText is string && data.announcementText.size() <= 300 &&
         data.legalNotice is string && data.legalNotice.size() <= 800 &&
         (!('showTelegramPopup' in data) || data.showTelegramPopup is bool) &&
+        (!('showAnnouncementBanner' in data) || data.showAnnouncementBanner is bool) &&
+        (!('announcementBannerText' in data) || (data.announcementBannerText is string && data.announcementBannerText.size() <= 160)) &&
         data.updatedAt is timestamp;
     }
 
@@ -164,7 +167,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'authorId', 'appName', 'category', 'requestedVersion',
-          'details', 'status', 'adminNote', 'createdAt', 'updatedAt'
+          'details', 'status', 'adminNote', 'upvoteCount', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.authorId) &&
@@ -174,6 +177,7 @@ service cloud.firestore {
         data.details is string && data.details.size() >= 8 && data.details.size() <= 1000 &&
         data.status in ['pending', 'approved', 'rejected', 'completed'] &&
         data.adminNote is string && data.adminNote.size() <= 400 &&
+        (!('upvoteCount' in data) || (data.upvoteCount is number && data.upvoteCount >= 0)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -232,7 +236,8 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'storeName', 'telegramUrl', 'telegramLabel',
-          'supportEmail', 'announcementText', 'legalNotice', 'showTelegramPopup', 'updatedAt'
+          'supportEmail', 'announcementText', 'legalNotice', 'showTelegramPopup',
+          'showAnnouncementBanner', 'announcementBannerText', 'updatedAt'
         ]) &&
         isAdmin();
       allow delete: if isVerified() && isValidId(settingId) && isAdmin();
@@ -343,6 +348,7 @@ service cloud.firestore {
         incoming().authorId == request.auth.uid &&
         incoming().status == 'pending' &&
         incoming().adminNote == '' &&
+        (!('upvoteCount' in incoming()) || incoming().upvoteCount == 0) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isVerified() &&
@@ -351,12 +357,54 @@ service cloud.firestore {
         incoming().id == existing().id &&
         incoming().authorId == existing().authorId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        isAdmin() &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'status', 'adminNote', 'updatedAt'
-        ]);
+        (
+          (
+            isAdmin() &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'adminNote', 'updatedAt'
+            ])
+          ) ||
+          (
+            incoming().updatedAt == existing().updatedAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['upvoteCount']) &&
+            (
+              (
+                !exists(/databases/$(database)/documents/requests/$(requestId)/upvotes/$(request.auth.uid)) &&
+                existsAfter(/databases/$(database)/documents/requests/$(requestId)/upvotes/$(request.auth.uid)) &&
+                (
+                  (!('upvoteCount' in existing()) && incoming().upvoteCount == 1) ||
+                  ('upvoteCount' in existing() && incoming().upvoteCount == existing().upvoteCount + 1)
+                )
+              ) ||
+              (
+                exists(/databases/$(database)/documents/requests/$(requestId)/upvotes/$(request.auth.uid)) &&
+                !existsAfter(/databases/$(database)/documents/requests/$(requestId)/upvotes/$(request.auth.uid)) &&
+                'upvoteCount' in existing() &&
+                existing().upvoteCount >= 1 &&
+                incoming().upvoteCount == existing().upvoteCount - 1
+              )
+            )
+          )
+        );
       allow delete: if isVerified() && isValidId(requestId) && isAdmin();
+
+      // Per-user atomic upvote records (one vote per verified user)
+      match /upvotes/{userId} {
+        allow get: if isVerified() && isValidId(requestId) && isValidId(userId) && userId == request.auth.uid;
+        allow list: if false;
+        allow create: if isVerified() &&
+          isValidId(requestId) &&
+          isValidId(userId) &&
+          userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'createdAt']) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/requests/$(requestId));
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(requestId) && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      }
 
       // Master Gate + PII Isolation: contactHandle readable only by author or admin
       match /private/{docId} {

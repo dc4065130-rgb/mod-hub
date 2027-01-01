@@ -6,6 +6,7 @@ import {
   Compass,
   LayoutGrid,
   MessageSquarePlus,
+  RefreshCw,
   Send,
 } from 'lucide-react';
 import {
@@ -47,6 +48,7 @@ import {HomeView} from './components/HomeView.tsx';
 import {LegalView} from './components/LegalView.tsx';
 import {LibraryView} from './components/LibraryView.tsx';
 import {RequestsView} from './components/RequestsView.tsx';
+import {SkeletonCatalog} from './components/SkeletonCatalog.tsx';
 import {TelegramPopupModal} from './components/TelegramPopupModal.tsx';
 import {UpdatesView} from './components/UpdatesView.tsx';
 
@@ -121,6 +123,11 @@ export default function App() {
   const [toast, setToast] = useState<string>('');
   const [showTgPopup, setShowTgPopup] = useState(false);
   const deepLinkHandledRef = useRef(false);
+
+  // Pull-to-refresh gesture state (smooth GPU transform, Android APK friendly)
+  const [pullDist, setPullDist] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const touchStartYRef = useRef<number | null>(null);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
@@ -314,8 +321,55 @@ export default function App() {
   const categoriesCount = (cat: string) =>
     apps.filter((a) => a.category === cat).length;
 
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (window.scrollY <= 2 && !refreshing && e.touches.length === 1) {
+      touchStartYRef.current = e.touches[0].clientY;
+    } else {
+      touchStartYRef.current = null;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (touchStartYRef.current === null || refreshing) return;
+    if (window.scrollY > 2) {
+      touchStartYRef.current = null;
+      setPullDist(0);
+      return;
+    }
+    const delta = e.touches[0].clientY - touchStartYRef.current;
+    if (delta > 8) {
+      setPullDist(Math.min(72, delta * 0.45));
+    } else {
+      setPullDist(0);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    const shouldRefresh = pullDist >= 52 && !refreshing;
+    touchStartYRef.current = null;
+    if (shouldRefresh) {
+      setRefreshing(true);
+      setPullDist(44);
+      void refreshStore(true).finally(() => {
+        setRefreshing(false);
+        setPullDist(0);
+      });
+    } else {
+      setPullDist(0);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#09090D] text-[#F4F3F8] flex flex-col">
+    <div
+      className="min-h-screen bg-[#09090D] text-[#F4F3F8] flex flex-col"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => {
+        touchStartYRef.current = null;
+        if (!refreshing) setPullDist(0);
+      }}
+    >
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 h-16 border-b border-white/[0.06] bg-[#09090D]/90 backdrop-blur-md">
         <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-8 px-5 sm:px-8">
@@ -368,12 +422,33 @@ export default function App() {
         </div>
       </header>
 
+      {/* Pull-to-refresh indicator */}
+      {(pullDist > 0 || refreshing) && (
+        <div
+          aria-live="polite"
+          className="fixed top-16 inset-x-0 z-30 flex justify-center pointer-events-none"
+          style={{transform: `translateY(${Math.min(pullDist, 56) - 36}px)`}}
+        >
+          <div className="inline-flex items-center gap-2 rounded-full bg-[#191926] border border-violet-500/35 px-3.5 py-1.5 text-[11px] font-medium text-violet-200 shadow-lg">
+            <RefreshCw
+              className={`h-3.5 w-3.5 text-violet-300 ${refreshing ? 'animate-spin' : ''}`}
+              style={!refreshing ? {transform: `rotate(${pullDist * 4}deg)`} : undefined}
+            />
+            <span>
+              {refreshing
+                ? 'Refreshing...'
+                : pullDist >= 52
+                  ? 'Release to refresh'
+                  : 'Pull to refresh'}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Main Content Container */}
       <main className="mx-auto w-full max-w-7xl flex-1 px-5 sm:px-8 pt-8 pb-28 lg:pb-16">
         {loading ? (
-          <div className="py-24 text-center text-sm text-zinc-400">
-            Loading MOD HUB catalog...
-          </div>
+          <SkeletonCatalog />
         ) : loadError ? (
           <div className="rounded-2xl bg-[#13131C] border border-rose-500/30 p-8 text-center space-y-3">
             <p className="text-base font-medium text-white">

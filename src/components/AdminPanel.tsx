@@ -140,6 +140,12 @@ export function AdminPanel({
   const [announcement, setAnnouncement] = useState(settings.announcementText);
   const [legalNotice, setLegalNotice] = useState(settings.legalNotice);
   const [showTgPopup, setShowTgPopup] = useState(settings.showTelegramPopup !== false);
+  const [showAnnBanner, setShowAnnBanner] = useState(
+    Boolean(settings.showAnnouncementBanner),
+  );
+  const [annBannerText, setAnnBannerText] = useState(
+    settings.announcementBannerText || '',
+  );
   const [savingSettings, setSavingSettings] = useState(false);
 
   useEffect(() => {
@@ -149,6 +155,8 @@ export function AdminPanel({
     setAnnouncement(settings.announcementText);
     setLegalNotice(settings.legalNotice);
     setShowTgPopup(settings.showTelegramPopup !== false);
+    setShowAnnBanner(Boolean(settings.showAnnouncementBanner));
+    setAnnBannerText(settings.announcementBannerText || '');
   }, [settings]);
 
   useEffect(() => {
@@ -579,6 +587,8 @@ export function AdminPanel({
         announcementText: announcement,
         legalNotice,
         showTelegramPopup: showTgPopup,
+        showAnnouncementBanner: showAnnBanner,
+        announcementBannerText: annBannerText,
       });
       await onDataChanged();
       setFeedback('Store and Telegram settings saved permanently.');
@@ -1413,9 +1423,14 @@ export function AdminPanel({
                       {formatShortDate(req.createdAt)}
                     </div>
                   </div>
-                  <span className="text-xs font-medium capitalize text-violet-300">
-                    {req.status}
-                  </span>
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-mono text-xs tabular-nums text-amber-300">
+                      {req.upvoteCount || 0} votes
+                    </span>
+                    <span className="text-xs font-medium capitalize text-violet-300">
+                      {req.status}
+                    </span>
+                  </div>
                 </div>
 
                 <p className="text-sm text-zinc-300">{req.details}</p>
@@ -1639,6 +1654,33 @@ export function AdminPanel({
               value={legalNotice}
               onChange={(e) => setLegalNotice(e.target.value)}
               className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="rounded-xl bg-[#0D0D14] border border-violet-500/25 p-4 space-y-3">
+            <label className="flex items-start gap-3 text-xs leading-relaxed text-zinc-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showAnnBanner}
+                onChange={(e) => setShowAnnBanner(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-violet-500"
+              />
+              <span>
+                <span className="block font-semibold text-white">
+                  Show Top Announcement Banner on Home screen
+                </span>
+                <span className="block mt-0.5 text-zinc-400">
+                  Highlight upcoming releases or notices right at the top of the store.
+                </span>
+              </span>
+            </label>
+            <input
+              id="set-ann-banner"
+              maxLength={160}
+              value={annBannerText}
+              onChange={(e) => setAnnBannerText(e.target.value)}
+              placeholder="e.g., Story TV v1.1 coming tonight! Stay tuned."
+              className="w-full rounded-xl bg-[#13131C] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
             />
           </div>
 
