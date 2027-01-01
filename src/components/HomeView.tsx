@@ -24,6 +24,7 @@ import {
   getAppStatusBadge,
   safeExternalHref,
 } from '../lib/format.ts';
+import {AdBannerSlot} from './AdBannerSlot.tsx';
 import {AppCard, AppCompactRow} from './AppCard.tsx';
 import {AppIcon} from './AppIcon.tsx';
 
@@ -702,6 +703,8 @@ export function HomeView({
           </div>
         </section>
       )}
+
+      <AdBannerSlot settings={settings} />
     </div>
   );
 }

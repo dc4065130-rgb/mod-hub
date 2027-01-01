@@ -53,6 +53,10 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   sponsorBannerImageUrl: '',
   sponsorBannerButtonLabel: 'Check Offer',
   sponsorBannerUrl: '',
+  showAdBanner: false,
+  adBannerKey: '',
+  adBannerScriptUrl: '',
+  adBannerSize: '320x50',
 };
 
 function toIsoString(val: unknown): string {
@@ -281,6 +285,11 @@ export async function fetchStoreBootstrap(): Promise<BootstrapPayload> {
           d.sponsorBannerButtonLabel || 'Check Offer',
         ),
         sponsorBannerUrl: String(d.sponsorBannerUrl || ''),
+        showAdBanner:
+          typeof d.showAdBanner === 'boolean' ? d.showAdBanner : false,
+        adBannerKey: String(d.adBannerKey || ''),
+        adBannerScriptUrl: String(d.adBannerScriptUrl || ''),
+        adBannerSize: d.adBannerSize === '300x250' ? '300x250' : '320x50',
       };
     }
   } catch (err) {
@@ -854,6 +863,23 @@ export async function adminSaveSettings(
       'Sponsor image must be a valid https:// URL or compressed image.',
     );
   }
+  const adBannerKey = (next.adBannerKey ?? '').trim();
+  if (adBannerKey && !/^[a-zA-Z0-9_-]{8,64}$/.test(adBannerKey)) {
+    throw new Error(
+      'Ad Unit Key must be 8–64 letters/numbers (copy only the key value).',
+    );
+  }
+  const adBannerScriptUrl = (next.adBannerScriptUrl ?? '').trim();
+  if (
+    adBannerScriptUrl &&
+    !/^https:\/\/[^\s"'<>\\]{6,380}$/.test(adBannerScriptUrl)
+  ) {
+    throw new Error(
+      'Ad Script URL must start with https:// (e.g., https://.../invoke.js).',
+    );
+  }
+  const adBannerSize: '320x50' | '300x250' =
+    next.adBannerSize === '300x250' ? '300x250' : '320x50';
   const merged: StoreSettings = {
     storeName: (next.storeName || DEFAULT_STORE_SETTINGS.storeName).trim().slice(0, 80),
     telegramUrl: tgUrl,
@@ -893,6 +919,10 @@ export async function adminSaveSettings(
       .trim()
       .slice(0, 32),
     sponsorBannerUrl,
+    showAdBanner: Boolean(next.showAdBanner),
+    adBannerKey,
+    adBannerScriptUrl,
+    adBannerSize,
   };
   try {
     await setDoc(doc(db, 'settings', 'public'), {

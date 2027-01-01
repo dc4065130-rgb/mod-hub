@@ -20,6 +20,10 @@
         "sponsorBannerImageUrl": { "type": "string", "maxLength": 180000 },
         "sponsorBannerButtonLabel": { "type": "string", "maxLength": 32 },
         "sponsorBannerUrl": { "type": "string", "maxLength": 500 },
+        "showAdBanner": { "type": "boolean" },
+        "adBannerKey": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]{0,64}$" },
+        "adBannerScriptUrl": { "type": "string", "maxLength": 400 },
+        "adBannerSize": { "type": "string", "enum": ["320x50", "300x250"] },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [

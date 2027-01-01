@@ -491,6 +491,7 @@ export default function App() {
           />
         ) : view === 'movies' ? (
           <MoviesView
+            settings={settings}
             onOpenAdmin={() => navigate('admin')}
             onToast={showToast}
           />

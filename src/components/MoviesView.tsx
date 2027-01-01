@@ -18,10 +18,12 @@ import {
   MOVIE_CATEGORIES,
   type MovieItem,
   type OttPlatform,
+  type StoreSettings,
 } from '../../shared/types.ts';
 import {formatShortDate, safeExternalHref} from '../lib/format.ts';
 import {fetchMovies} from '../lib/firestoreStore.ts';
 import {readMovieWatchlist, writeMovieWatchlist} from '../lib/localStore.ts';
+import {AdBannerSlot} from './AdBannerSlot.tsx';
 
 function extractYouTubeId(url: string): string | null {
   if (!url) return null;
@@ -267,11 +269,12 @@ function PosterCard({
 }
 
 interface MoviesViewProps {
+  settings?: StoreSettings;
   onOpenAdmin: () => void;
   onToast: (msg: string) => void;
 }
 
-export function MoviesView({onOpenAdmin, onToast}: MoviesViewProps) {
+export function MoviesView({settings, onOpenAdmin, onToast}: MoviesViewProps) {
   const [movies, setMovies] = useState<MovieItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -983,6 +986,8 @@ export function MoviesView({onOpenAdmin, onToast}: MoviesViewProps) {
               </button>
             </div>
           )}
+
+          {settings && <AdBannerSlot settings={settings} />}
 
           <p className="text-[11px] leading-relaxed text-zinc-500 text-center pt-2">
             CinePulse is a legal movie, web series &amp; Short Story discovery hub featuring official trailers, release dates, and links to authorized streaming platforms.

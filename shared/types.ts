@@ -119,6 +119,10 @@ export interface StoreSettings {
   sponsorBannerImageUrl?: string;
   sponsorBannerButtonLabel?: string;
   sponsorBannerUrl?: string;
+  showAdBanner?: boolean;
+  adBannerKey?: string;
+  adBannerScriptUrl?: string;
+  adBannerSize?: '320x50' | '300x250';
 }
 
 export interface StoreStats {

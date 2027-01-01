@@ -165,6 +165,16 @@ export function AdminPanel({
   );
   const [sponsorUrl, setSponsorUrl] = useState(settings.sponsorBannerUrl || '');
   const [uploadingSponsorImg, setUploadingSponsorImg] = useState(false);
+  const [showAdBanner, setShowAdBanner] = useState(
+    Boolean(settings.showAdBanner),
+  );
+  const [adBannerKey, setAdBannerKey] = useState(settings.adBannerKey || '');
+  const [adBannerScriptUrl, setAdBannerScriptUrl] = useState(
+    settings.adBannerScriptUrl || '',
+  );
+  const [adBannerSize, setAdBannerSize] = useState<'320x50' | '300x250'>(
+    settings.adBannerSize === '300x250' ? '300x250' : '320x50',
+  );
   const [savingSettings, setSavingSettings] = useState(false);
 
   useEffect(() => {
@@ -182,6 +192,12 @@ export function AdminPanel({
     setSponsorImageUrl(settings.sponsorBannerImageUrl || '');
     setSponsorButtonLabel(settings.sponsorBannerButtonLabel || 'Check Offer');
     setSponsorUrl(settings.sponsorBannerUrl || '');
+    setShowAdBanner(Boolean(settings.showAdBanner));
+    setAdBannerKey(settings.adBannerKey || '');
+    setAdBannerScriptUrl(settings.adBannerScriptUrl || '');
+    setAdBannerSize(
+      settings.adBannerSize === '300x250' ? '300x250' : '320x50',
+    );
   }, [settings]);
 
   useEffect(() => {
@@ -620,9 +636,13 @@ export function AdminPanel({
         sponsorBannerImageUrl: sponsorImageUrl,
         sponsorBannerButtonLabel: sponsorButtonLabel,
         sponsorBannerUrl: sponsorUrl,
+        showAdBanner,
+        adBannerKey,
+        adBannerScriptUrl,
+        adBannerSize,
       });
       await onDataChanged();
-      setFeedback('Store, Telegram & Sponsor Banner settings saved permanently.');
+      setFeedback('Store, Sponsor Banner & Auto Ads settings saved permanently.');
     } catch (err) {
       setErrorMsg(formatReadableError(err, 'Failed to save settings.'));
     } finally {
@@ -1850,6 +1870,79 @@ export function AdminPanel({
                   </button>
                 )}
               </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#0D0D14] border border-emerald-500/30 p-4 space-y-3.5">
+            <label className="flex items-start gap-3 text-xs leading-relaxed text-zinc-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showAdBanner}
+                onChange={(e) => setShowAdBanner(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-emerald-500"
+              />
+              <span>
+                <span className="block font-semibold text-emerald-200">
+                  Automatic Banner Ads (Adsterra — Works with any user count)
+                </span>
+                <span className="block mt-0.5 text-zinc-400">
+                  No 1,000-user minimum! Runs inside a safe isolated frame on Home &amp; Movies with zero pop-ups.
+                </span>
+              </span>
+            </label>
+
+            <div className="rounded-lg bg-[#13131C] border border-white/[0.06] px-3 py-2 text-[11px] leading-relaxed text-zinc-400">
+              1. Sign up free at <span className="text-zinc-200 font-medium">adsterra.com</span> → add <span className="font-mono text-zinc-200">mod-hub-x4lu.onrender.com</span><br />
+              2. Create a <span className="text-zinc-200 font-medium">Banner 320×50</span> ad unit → copy the <span className="font-mono text-emerald-300">key</span> and <span className="font-mono text-emerald-300">https://.../invoke.js</span> URL below.
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="ad-key" className="block text-[11px] font-medium text-zinc-400">
+                  Ad Unit Key
+                </label>
+                <input
+                  id="ad-key"
+                  maxLength={64}
+                  value={adBannerKey}
+                  onChange={(e) => setAdBannerKey(e.target.value)}
+                  placeholder="e.g., a1b2c3d4e5f6g7h8"
+                  className="w-full rounded-xl bg-[#13131C] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="ad-size" className="block text-[11px] font-medium text-zinc-400">
+                  Banner Size
+                </label>
+                <select
+                  id="ad-size"
+                  value={adBannerSize}
+                  onChange={(e) =>
+                    setAdBannerSize(
+                      e.target.value === '300x250' ? '300x250' : '320x50',
+                    )
+                  }
+                  className="w-full rounded-xl bg-[#13131C] px-3 py-2 text-xs text-white border border-white/[0.1] focus:border-emerald-500 focus:outline-none"
+                >
+                  <option value="320x50">320×50 (Mobile strip — Recommended)</option>
+                  <option value="300x250">300×250 (Medium rectangle)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="ad-script" className="block text-[11px] font-medium text-zinc-400">
+                Ad Script URL (https://.../invoke.js)
+              </label>
+              <input
+                id="ad-script"
+                type="url"
+                maxLength={400}
+                value={adBannerScriptUrl}
+                onChange={(e) => setAdBannerScriptUrl(e.target.value)}
+                placeholder="https://www.highperformanceformat.com/.../invoke.js"
+                className="w-full rounded-xl bg-[#13131C] px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-emerald-500 focus:outline-none"
+              />
             </div>
           </div>
 
