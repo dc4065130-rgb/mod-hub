@@ -107,6 +107,7 @@ export function AdminPanel({
   const [modFeatures, setModFeatures] = useState('');
   const [changelog, setChangelog] = useState('');
   const [legalNote, setLegalNote] = useState('');
+  const [releaseDate, setReleaseDate] = useState('');
   const [isTrending, setIsTrending] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
   const [legalConfirmed, setLegalConfirmed] = useState(false);
@@ -235,6 +236,7 @@ export function AdminPanel({
     setModFeatures('');
     setChangelog('');
     setLegalNote('');
+    setReleaseDate('');
     setIsTrending(false);
     setIsFeatured(false);
     setLegalConfirmed(false);
@@ -265,6 +267,7 @@ export function AdminPanel({
     setModFeatures(app.modFeatures.join('\n'));
     setChangelog(app.changelog);
     setLegalNote(app.legalNote);
+    setReleaseDate(app.releaseDate || '');
     setIsTrending(app.isTrending);
     setIsFeatured(app.isFeatured);
     setLegalConfirmed(true);
@@ -342,6 +345,7 @@ export function AdminPanel({
       apkDownloadUrl,
       sha256,
       legalNote,
+      releaseDate,
       isTrending,
       isFeatured,
     };
@@ -1019,6 +1023,19 @@ export function AdminPanel({
                 className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-xs font-mono text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
               />
             </div>
+          </div>
+
+          <div className="space-y-1.5 max-w-xs">
+            <label htmlFor="up-release" className="block text-xs font-medium text-zinc-300">
+              Release date (optional — movie / app)
+            </label>
+            <input
+              id="up-release"
+              type="date"
+              value={releaseDate}
+              onChange={(e) => setReleaseDate(e.target.value)}
+              className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm font-mono text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+            />
           </div>
 
           <div className="flex flex-wrap gap-6 text-sm text-zinc-300">

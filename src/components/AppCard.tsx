@@ -133,28 +133,29 @@ export function AppCompactRow({index, app, onOpen, onDownload}: AppCompactRowPro
           onOpen(app);
         }
       }}
-      className="group flex items-center gap-4 border-b border-white/[0.06] py-3.5 px-2 -mx-2 rounded-xl hover:bg-white/[0.03] transition-colors cursor-pointer"
+      className="group flex items-center gap-3.5 py-3.5 active:bg-white/[0.03] hover:bg-white/[0.02] transition-colors cursor-pointer"
     >
-      <span className="w-6 shrink-0 font-mono text-xs tabular-nums text-zinc-500">
-        {String(index).padStart(2, '0')}
-      </span>
+      <span className="sr-only">{index}</span>
       <AppIcon
         src={app.iconUrl}
         name={app.name}
-        size="sm"
+        size="md"
         scale={app.iconScale}
         accentHue={app.accentHue}
       />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold text-[#F4F3F8] group-hover:text-violet-200 transition-colors">
+        <div className="truncate text-[15px] font-semibold text-[#F4F3F8] group-hover:text-violet-200 transition-colors">
           {app.name}
         </div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
-          <span className="truncate">{app.category}</span>
+        <div className="mt-0.5 truncate text-xs text-zinc-400">
+          {app.modFeatures[0] || app.category}
+        </div>
+        <div className="mt-1 flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-zinc-500">
+          <span>{app.fileSizeLabel}</span>
           <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums">v{app.version}</span>
+          <span>v{app.version}</span>
           <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums">{formatDownloadCount(app.downloads)} downloads</span>
+          <span>{formatDownloadCount(app.downloads)} dl</span>
         </div>
       </div>
       <button
@@ -163,10 +164,9 @@ export function AppCompactRow({index, app, onOpen, onDownload}: AppCompactRowPro
           e.stopPropagation();
           onDownload(app);
         }}
-        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/[0.1] px-3.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-violet-500/50 hover:bg-violet-500/10 hover:text-violet-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        className="inline-flex min-h-[38px] min-w-[66px] items-center justify-center rounded-xl bg-violet-600/20 border border-violet-500/35 px-4 py-2 text-xs font-semibold text-violet-100 hover:bg-violet-600 hover:text-white active:scale-95 transition-all cursor-pointer whitespace-nowrap shrink-0"
       >
-        <Download className="h-3.5 w-3.5" />
-        Get
+        GET
       </button>
     </div>
   );

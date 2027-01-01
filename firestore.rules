@@ -95,7 +95,7 @@ service cloud.firestore {
           'description', 'modFeatures', 'changelog', 'iconUrl', 'iconScale',
           'accentHue', 'screenshots', 'apkFileName', 'apkStoredName',
           'apkDownloadUrl', 'sha256', 'downloads', 'rating', 'isTrending',
-          'isFeatured', 'legalNote', 'ownerId', 'createdAt', 'updatedAt',
+          'isFeatured', 'legalNote', 'releaseDate', 'ownerId', 'createdAt', 'updatedAt',
           'versionHistory'
         ]) &&
         isValidId(data.id) &&
@@ -126,6 +126,7 @@ service cloud.firestore {
         data.isTrending is bool &&
         data.isFeatured is bool &&
         data.legalNote is string && data.legalNote.size() <= 300 &&
+        (!('releaseDate' in data) || (data.releaseDate is string && data.releaseDate.size() <= 40)) &&
         isValidId(data.ownerId) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp &&
@@ -265,7 +266,7 @@ service cloud.firestore {
               'description', 'modFeatures', 'changelog', 'iconUrl', 'iconScale',
               'accentHue', 'screenshots', 'apkFileName', 'apkStoredName',
               'apkDownloadUrl', 'sha256', 'downloads', 'rating', 'isTrending',
-              'isFeatured', 'legalNote', 'updatedAt', 'versionHistory'
+              'isFeatured', 'legalNote', 'releaseDate', 'updatedAt', 'versionHistory'
             ])
           ) ||
           (

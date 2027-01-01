@@ -1,5 +1,5 @@
 import {onAuthStateChanged, type User} from 'firebase/auth';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {
   Bell,
   Bookmark,
@@ -100,6 +100,7 @@ export default function App() {
   );
   const [toast, setToast] = useState<string>('');
   const [showTgPopup, setShowTgPopup] = useState(false);
+  const deepLinkHandledRef = useRef(false);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
@@ -137,7 +138,8 @@ export default function App() {
 
   // Deep-link support for shared URLs (?app=slug-or-id)
   useEffect(() => {
-    if (loading || apps.length === 0) return;
+    if (deepLinkHandledRef.current || loading || apps.length === 0) return;
+    deepLinkHandledRef.current = true;
     const param = new URLSearchParams(window.location.search).get('app');
     if (!param) return;
     const found = apps.find((a) => a.slug === param || a.id === param);

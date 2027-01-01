@@ -44,6 +44,7 @@ export interface ModApp {
   isTrending: boolean;
   isFeatured: boolean;
   legalNote: string;
+  releaseDate?: string;
   ownerId?: string;
   createdAt: string;
   updatedAt: string;

@@ -170,6 +170,7 @@ function normalizeAppDoc(id: string, data: Record<string, unknown>): ModApp {
     isTrending: Boolean(data.isTrending),
     isFeatured: Boolean(data.isFeatured),
     legalNote: String(data.legalNote || ''),
+    releaseDate: typeof data.releaseDate === 'string' ? data.releaseDate : undefined,
     ownerId: typeof data.ownerId === 'string' ? data.ownerId : undefined,
     createdAt: toIsoString(data.createdAt),
     updatedAt: toIsoString(data.updatedAt),
@@ -429,6 +430,7 @@ export interface SaveAppInput {
   apkDownloadUrl: string;
   sha256: string;
   legalNote: string;
+  releaseDate?: string;
   isTrending: boolean;
   isFeatured: boolean;
 }
@@ -520,6 +522,7 @@ export async function adminCreateApp(
     isTrending: input.isTrending,
     isFeatured: input.isFeatured,
     legalNote,
+    releaseDate: (input.releaseDate || '').trim().slice(0, 40),
     ownerId: user.uid,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -636,6 +639,7 @@ export async function adminUpdateApp(
     isTrending: input.isTrending,
     isFeatured: input.isFeatured,
     legalNote,
+    releaseDate: (input.releaseDate ?? existingApp.releaseDate ?? '').trim().slice(0, 40),
     updatedAt: serverTimestamp(),
     versionHistory: nextHistory,
   });

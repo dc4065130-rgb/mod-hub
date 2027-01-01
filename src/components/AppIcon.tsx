@@ -45,6 +45,7 @@ export function AppIcon({
           alt={`${name} icon`}
           referrerPolicy="no-referrer"
           loading="lazy"
+          decoding="async"
           onError={() => setFailed(true)}
           style={scale > 1 ? {transform: `scale(${scale})`} : undefined}
           className="h-full w-full object-cover transition-transform duration-200"

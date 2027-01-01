@@ -1,6 +1,7 @@
 import {signInWithPopup, type User} from 'firebase/auth';
 import {type FormEvent, useEffect, useState} from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   Check,
   Copy,
@@ -493,59 +494,96 @@ export function AppDetailView({
               </a>
             )}
 
-            <dl className="divide-y divide-white/[0.06] text-xs pt-1">
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-zinc-400">Version</dt>
-                <dd className="font-mono tabular-nums text-white">{app.version}</dd>
-              </div>
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-zinc-400">File size</dt>
-                <dd className="font-mono tabular-nums text-white">{app.fileSizeLabel}</dd>
-              </div>
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-zinc-400">Last updated</dt>
-                <dd className="font-mono tabular-nums text-white">
-                  {formatShortDate(app.updatedAt)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-zinc-400">Downloads</dt>
-                <dd className="font-mono tabular-nums text-white">
-                  {formatDownloadCount(app.downloads)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-zinc-400">Compatibility</dt>
-                <dd className="text-white">{app.minAndroid}</dd>
-              </div>
-              {app.sha256 && (
-                <div className="py-2.5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-zinc-400">SHA-256 checksum</dt>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyHash()}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
-                    >
-                      {copiedHash ? (
-                        <>
-                          <Check className="h-3 w-3" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          Copy
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <dd className="font-mono text-[10px] leading-relaxed text-zinc-500 break-all">
-                    {app.sha256}
+            {/* Safety Notice */}
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3.5 text-xs leading-relaxed text-amber-100/90 flex items-start gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-300 mt-0.5" />
+              <span>
+                <span className="font-semibold text-amber-200">
+                  A checksum is not a safety guarantee.
+                </span>{' '}
+                SHA-256 confirms the file matches the catalog; Android&apos;s package installer and Play Protect remain the final check.
+              </span>
+            </div>
+
+            {/* Complete Information Card */}
+            <div className="space-y-1.5 pt-1">
+              <h3 className="text-base font-semibold text-white">Information</h3>
+              <dl className="divide-y divide-white/[0.06] text-xs">
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-zinc-400">Provider</dt>
+                  <dd className="text-white text-right truncate">{app.developer}</dd>
+                </div>
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-zinc-400">Size</dt>
+                  <dd className="font-mono tabular-nums text-white">{app.fileSizeLabel}</dd>
+                </div>
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-zinc-400">Category</dt>
+                  <dd className="text-white text-right truncate">{app.category}</dd>
+                </div>
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-zinc-400">Compatibility</dt>
+                  <dd className="text-white text-right">{app.minAndroid}</dd>
+                </div>
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-zinc-400">Version</dt>
+                  <dd className="font-mono tabular-nums text-white">{app.version}</dd>
+                </div>
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-zinc-400">Updated</dt>
+                  <dd className="font-mono tabular-nums text-white">
+                    {formatShortDate(app.updatedAt)}
                   </dd>
                 </div>
-              )}
-            </dl>
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-zinc-400">Released</dt>
+                  <dd className="font-mono tabular-nums text-violet-200">
+                    {formatShortDate(app.releaseDate || app.createdAt)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-zinc-400">Downloads</dt>
+                  <dd className="font-mono tabular-nums text-white">
+                    {formatDownloadCount(app.downloads)}
+                  </dd>
+                </div>
+                {app.packageName && (
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-zinc-400 shrink-0">Package</dt>
+                    <dd className="font-mono text-[11px] text-zinc-200 text-right break-all">
+                      {app.packageName}
+                    </dd>
+                  </div>
+                )}
+                {app.sha256 && (
+                  <div className="py-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-zinc-400">SHA-256 checksum</dt>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyHash()}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
+                      >
+                        {copiedHash ? (
+                          <>
+                            <Check className="h-3 w-3" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            Copy
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <dd className="font-mono text-[10px] leading-relaxed text-zinc-500 break-all">
+                      {app.sha256}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </div>
 
             <div className="rounded-xl bg-[#0D0D14] p-3.5 text-xs leading-relaxed text-zinc-400 flex items-start gap-2.5">
               <ShieldCheck className="h-4 w-4 shrink-0 text-violet-400 mt-0.5" />

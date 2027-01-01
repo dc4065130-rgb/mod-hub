@@ -1,9 +1,9 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
   Bell,
-  ChevronLeft,
-  ChevronRight,
+  Calendar,
   Download,
   Search,
   Send,
@@ -19,12 +19,11 @@ import {
 import {
   formatDownloadCount,
   formatRelativeDate,
+  formatShortDate,
   safeExternalHref,
 } from '../lib/format.ts';
 import {AppCard, AppCompactRow} from './AppCard.tsx';
 import {AppIcon} from './AppIcon.tsx';
-
-const HERO_BANNER_URL = '/src/assets/images/hero_showcase_banner_1798686178854.jpg';
 
 interface HomeViewProps {
   apps: ModApp[];
@@ -41,6 +40,16 @@ interface HomeViewProps {
   onToggleFavorite: (appId: string) => void;
   onShare?: (app: ModApp) => void;
   onNavigate: (view: 'updates' | 'requests' | 'legal' | 'categories' | 'admin') => void;
+}
+
+function getTelegramHandle(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const handle = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+    return handle ? `@${handle}` : 'Official channel';
+  } catch {
+    return 'Official channel';
+  }
 }
 
 export function HomeView({
@@ -60,8 +69,8 @@ export function HomeView({
   onNavigate,
 }: HomeViewProps) {
   const [sortBy, setSortBy] = useState<'latest' | 'popular' | 'updated'>('latest');
-  const [heroImgFailed, setHeroImgFailed] = useState(false);
-  const [slideIdx, setSlideIdx] = useState(0);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
 
   const featuredSlides = useMemo(() => {
     const picked = [
@@ -69,40 +78,44 @@ export function HomeView({
       ...apps.filter((a) => !a.isFeatured && a.isTrending),
       ...apps.filter((a) => !a.isFeatured && !a.isTrending),
     ];
-    return picked.slice(0, 4);
+    return picked.slice(0, 5);
   }, [apps]);
 
-  const featuredApp = featuredSlides[slideIdx % Math.max(1, featuredSlides.length)] || null;
   const latestUpdate = updates[0] || null;
+  const telegramHref = safeExternalHref(settings.telegramUrl);
+  const tgHandle = getTelegramHandle(settings.telegramUrl);
+  const isFiltering = Boolean(searchQuery.trim()) || selectedCategory !== 'All';
 
+  // Sync active dot cleanly when user swipes the native snap carousel
   useEffect(() => {
-    if (featuredSlides.length <= 1) return;
-    const timer = window.setInterval(() => {
-      setSlideIdx((prev) => (prev + 1) % featuredSlides.length);
-    }, 5500);
-    return () => window.clearInterval(timer);
+    const el = carouselRef.current;
+    if (!el || featuredSlides.length <= 1) return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const firstCard = el.firstElementChild as HTMLElement | null;
+        if (!firstCard) return;
+        const step = firstCard.offsetWidth + 16;
+        const idx = Math.round(el.scrollLeft / Math.max(1, step));
+        setActiveSlide(Math.max(0, Math.min(featuredSlides.length - 1, idx)));
+      });
+    };
+    el.addEventListener('scroll', onScroll, {passive: true});
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(raf);
+    };
   }, [featuredSlides.length]);
 
-  const trendingApps = useMemo(() => {
-    const picked = apps.filter((a) => a.isTrending);
-    return (picked.length > 0 ? picked : apps).slice(0, 3);
-  }, [apps]);
-
-  const popularApps = useMemo(
-    () => [...apps].sort((a, b) => b.downloads - a.downloads).slice(0, 5),
-    [apps],
-  );
-
-  const recentlyUpdated = useMemo(
-    () =>
-      [...apps]
-        .sort(
-          (a, b) =>
-            new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-        )
-        .slice(0, 4),
-    [apps],
-  );
+  const scrollToSlide = (idx: number) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const target = el.children[idx] as HTMLElement | undefined;
+    if (!target) return;
+    el.scrollTo({left: target.offsetLeft, behavior: 'smooth'});
+    setActiveSlide(idx);
+  };
 
   const filteredApps = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -136,12 +149,55 @@ export function HomeView({
     return list;
   }, [apps, searchQuery, selectedCategory, sortBy]);
 
-  const telegramHref = safeExternalHref(settings.telegramUrl);
-  const isFiltering = Boolean(searchQuery.trim()) || selectedCategory !== 'All';
+  const upcomingReleases = useMemo(
+    () =>
+      apps
+        .filter((a) => a.releaseDate && a.releaseDate.trim().length > 0)
+        .sort((a, b) => (a.releaseDate || '').localeCompare(b.releaseDate || ''))
+        .slice(0, 4),
+    [apps],
+  );
 
   return (
-    <div className="space-y-12 animate-enter">
-      {/* Feature #5: Top New Update Highlight Strip */}
+    <div className="space-y-8 lg:space-y-11 animate-enter">
+      {/* Compact Header + Search Row */}
+      <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <div className="text-xs font-mono tabular-nums text-zinc-400">
+            {stats.totalApps} {stats.totalApps === 1 ? 'app' : 'apps'}
+            {stats.totalDownloads > 0
+              ? ` · ${formatDownloadCount(stats.totalDownloads)} downloads`
+              : ''}
+          </div>
+          <h1 className="mt-1 text-3xl sm:text-4xl font-bold tracking-tight text-white">
+            Discover APKs
+          </h1>
+        </div>
+
+        <div className="relative w-full md:max-w-sm">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search apps, movies, tools..."
+            aria-label="Search MOD APKs"
+            className="w-full min-h-[44px] rounded-xl bg-[#13131C] pl-10 pr-10 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.08] focus:border-violet-500 focus:outline-none transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => onSearchChange('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-zinc-400 hover:text-white cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Top New Update Highlight Strip */}
       {latestUpdate && !isFiltering && (
         <button
           type="button"
@@ -150,22 +206,22 @@ export function HomeView({
             if (target) onOpenApp(target);
             else onNavigate('updates');
           }}
-          className="w-full rounded-2xl bg-violet-600/15 border border-violet-500/35 px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-violet-600/20 transition-colors cursor-pointer"
+          className="w-full rounded-2xl bg-[#151522] border border-violet-500/25 px-4 py-3 flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-600/30 text-violet-200">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-600/25 text-violet-200">
               <Bell className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold text-violet-300">
-                {latestUpdate.type === 'new' ? 'New release added' : 'New update available'}
-              </div>
               <div className="truncate text-xs sm:text-sm font-medium text-white">
                 {latestUpdate.appName}{' '}
-                <span className="font-mono text-violet-200">v{latestUpdate.version}</span>
-                <span className="hidden sm:inline text-zinc-400">
-                  {' '}· {formatRelativeDate(latestUpdate.date)}
+                <span className="font-mono text-violet-300">
+                  v{latestUpdate.version}
                 </span>
+              </div>
+              <div className="truncate text-[11px] text-zinc-400">
+                {latestUpdate.type === 'new' ? 'New release' : 'Updated'} ·{' '}
+                {formatRelativeDate(latestUpdate.date)}
               </div>
             </div>
           </div>
@@ -173,381 +229,232 @@ export function HomeView({
         </button>
       )}
 
-      {/* Hero Showcase */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#0F0F17] border border-white/[0.07]">
-        {!heroImgFailed && (
-          <img
-            src={HERO_BANNER_URL}
-            alt="MOD HUB dark obsidian Android interface showcase"
-            referrerPolicy="no-referrer"
-            onError={() => setHeroImgFailed(true)}
-            className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#09090D] via-[#09090D]/85 to-[#09090D]/35" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#09090D] via-transparent to-transparent" />
+      {/* Smooth Native-Swipe Featured Carousel (Zero heavy backdrop blur) */}
+      {!isFiltering && featuredSlides.length > 0 && (
+        <section className="space-y-3.5">
+          <div
+            ref={carouselRef}
+            className="flex gap-4 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1 -mx-5 px-5 sm:mx-0 sm:px-0"
+          >
+            {featuredSlides.map((app) => (
+              <article
+                key={app.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpenApp(app)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpenApp(app);
+                  }
+                }}
+                className="snap-start shrink-0 w-[86%] sm:w-[420px] lg:w-[460px] rounded-3xl p-6 flex flex-col justify-between gap-6 border border-violet-400/25 bg-gradient-to-br from-[#281E4E] via-[#1B1733] to-[#12121B] active:scale-[0.99] transition-transform cursor-pointer"
+              >
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[11px] font-medium tracking-wide text-violet-200">
+                      {app.isFeatured
+                        ? 'Featured release'
+                        : app.isTrending
+                          ? 'Trending now'
+                          : 'Spotlight'}
+                    </span>
+                    <span className="text-[11px] font-mono tabular-nums text-zinc-300">
+                      {formatShortDate(app.releaseDate || app.createdAt)}
+                    </span>
+                  </div>
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 p-7 sm:p-10 lg:p-14 items-end">
-          <div className="lg:col-span-8 space-y-6">
-            <h1 className="text-[clamp(2.15rem,4.5vw,3.5rem)] font-bold leading-[1.08] tracking-tight text-white max-w-2xl">
-              Curated Android MOD APKs, built for direct download.
-            </h1>
-            <p className="text-[15px] sm:text-base leading-relaxed text-zinc-300 max-w-xl">
-              Explore verified community builds, open-source mods, and fresh version releases with zero sign-up walls and fast direct APK downloads.
-            </p>
-
-            {/* Primary Search Input */}
-            <div className="relative max-w-xl">
-              <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search MOD APKs, tools, games, or features..."
-                aria-label="Search MOD APKs"
-                className="w-full rounded-xl bg-[#13131C]/90 pl-11 pr-10 py-3.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.12] focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/30 transition-colors"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => onSearchChange('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-white cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              {featuredApp && (
-                <button
-                  type="button"
-                  onClick={() => onOpenApp(featuredApp)}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
-                >
-                  <Download className="h-4 w-4" />
-                  Explore {featuredApp.name}
-                </button>
-              )}
-              {telegramHref && (
-                <a
-                  href={telegramHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/[0.14] bg-white/[0.04] px-5 py-2.5 text-sm font-medium text-zinc-100 hover:border-violet-400/50 hover:bg-violet-500/10 transition-colors whitespace-nowrap"
-                >
-                  <Send className="h-4 w-4 text-violet-300" />
-                  Join Telegram Channel
-                </a>
-              )}
-            </div>
-          </div>
-
-          {/* Feature #4: Featured Banner Slider Carousel */}
-          {featuredApp && (
-            <div className="lg:col-span-4 lg:flex lg:justify-end">
-              <div className="w-full max-w-xs space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => onOpenApp(featuredApp)}
-                  className="w-full text-left rounded-2xl bg-[#13131C]/90 backdrop-blur-md p-5 border border-white/[0.1] hover:border-violet-500/50 transition-all cursor-pointer space-y-3"
-                >
-                  <div className="flex items-center gap-3.5">
+                  <div className="flex items-center gap-4">
                     <AppIcon
-                      src={featuredApp.iconUrl}
-                      name={featuredApp.name}
-                      size="md"
-                      scale={featuredApp.iconScale}
-                      accentHue={featuredApp.accentHue}
+                      src={app.iconUrl}
+                      name={app.name}
+                      size="lg"
+                      scale={app.iconScale}
+                      accentHue={app.accentHue}
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="text-[11px] font-medium text-violet-300">
-                        {featuredApp.isFeatured
-                          ? 'Featured release'
-                          : featuredApp.isTrending
-                            ? 'Trending now'
-                            : 'Spotlight'}
-                      </div>
-                      <div className="truncate font-semibold text-sm text-white">
-                        {featuredApp.name}
-                      </div>
-                      <div className="mt-0.5 text-xs font-mono tabular-nums text-zinc-400">
-                        v{featuredApp.version} · {featuredApp.fileSizeLabel}
-                      </div>
+                      <h2 className="truncate font-display text-xl font-bold text-white">
+                        {app.name}
+                      </h2>
+                      <p className="mt-0.5 truncate text-xs text-zinc-300">
+                        {app.developer} · {app.category}
+                      </p>
+                      <p className="mt-2 line-clamp-1 text-xs text-violet-200/90">
+                        {app.modFeatures[0] || app.description}
+                      </p>
                     </div>
                   </div>
-                  <p className="line-clamp-2 text-xs leading-relaxed text-zinc-400">
-                    {featuredApp.modFeatures[0] || featuredApp.description}
-                  </p>
-                </button>
+                </div>
 
-                {featuredSlides.length > 1 && (
-                  <div className="flex items-center justify-between px-1">
-                    <div className="flex items-center gap-1.5">
-                      {featuredSlides.map((slide, i) => (
-                        <button
-                          key={slide.id}
-                          type="button"
-                          aria-label={`Show slide ${i + 1}`}
-                          onClick={() => setSlideIdx(i)}
-                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                            i === slideIdx % featuredSlides.length
-                              ? 'w-6 bg-violet-400'
-                              : 'w-1.5 bg-zinc-600 hover:bg-zinc-400'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label="Previous featured app"
-                        onClick={() =>
-                          setSlideIdx(
-                            (prev) =>
-                              (prev - 1 + featuredSlides.length) %
-                              featuredSlides.length,
-                          )
-                        }
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#13131C]/80 border border-white/[0.1] text-zinc-300 hover:text-white cursor-pointer"
-                      >
-                        <ChevronLeft className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Next featured app"
-                        onClick={() =>
-                          setSlideIdx((prev) => (prev + 1) % featuredSlides.length)
-                        }
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#13131C]/80 border border-white/[0.1] text-zinc-300 hover:text-white cursor-pointer"
-                      >
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#0D0D14]/70 border border-white/[0.08] pl-4 pr-2 py-2">
+                  <div className="flex items-center gap-2 text-xs font-mono tabular-nums text-zinc-200 truncate">
+                    <span>{app.fileSizeLabel}</span>
+                    <span className="text-zinc-500">·</span>
+                    <span>v{app.version}</span>
+                    <span className="text-zinc-500">·</span>
+                    <span>{formatDownloadCount(app.downloads)} dl</span>
                   </div>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDownloadApp(app);
+                    }}
+                    className="min-h-[38px] rounded-xl bg-white px-5 py-2 text-xs font-bold text-[#09090D] hover:bg-zinc-200 active:scale-95 transition-transform cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    GET
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {featuredSlides.length > 1 && (
+            <div className="flex items-center justify-center gap-1.5">
+              {featuredSlides.map((slide, i) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  aria-label={`Go to slide ${i + 1}`}
+                  onClick={() => scrollToSlide(i)}
+                  className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                    i === activeSlide
+                      ? 'w-7 bg-violet-400'
+                      : 'w-1.5 bg-zinc-600 hover:bg-zinc-400'
+                  }`}
+                />
+              ))}
             </div>
           )}
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* Quiet Store Metrics Strip */}
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-6 border-b border-white/[0.06] pb-8">
-        <div>
-          <div className="font-mono text-2xl font-semibold tabular-nums text-white">
-            {stats.totalApps}
+      {/* Sleek Telegram Channel Strip */}
+      {telegramHref && (
+        <a
+          href={telegramHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-[#1D8CE0] via-[#1B9CE2] to-[#30A7EC] px-4 py-3.5 text-white active:scale-[0.99] transition-transform"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#1D8CE0]">
+              <Send className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-bold leading-tight">
+                {settings.storeName || 'MOD HUB'} on Telegram
+              </div>
+              <div className="mt-0.5 truncate text-xs text-white/90">
+                {tgHandle} · New releases & updates first
+              </div>
+            </div>
           </div>
-          <div className="mt-1 text-xs text-zinc-400">Published APK builds</div>
-        </div>
-        <div>
-          <div className="font-mono text-2xl font-semibold tabular-nums text-white">
-            {formatDownloadCount(stats.totalDownloads)}
-          </div>
-          <div className="mt-1 text-xs text-zinc-400">Direct downloads</div>
-        </div>
-        <div>
-          <div className="font-mono text-2xl font-semibold tabular-nums text-white">
-            {stats.recentUpdatesCount}
-          </div>
-          <div className="mt-1 text-xs text-zinc-400">Updates this week</div>
-        </div>
-        <div>
-          <div className="font-mono text-2xl font-semibold tabular-nums text-white">
-            {stats.pendingRequestsCount}
-          </div>
-          <div className="mt-1 text-xs text-zinc-400">Open app requests</div>
-        </div>
-      </section>
+          <span className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#1474BF] whitespace-nowrap shrink-0">
+            Join
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </span>
+        </a>
+      )}
 
-      {/* Active Search / Catalog Browser */}
-      <section id="catalog" className="space-y-6 scroll-mt-24">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
-              {isFiltering ? 'Filtered results' : 'Latest MOD APKs'}
+      {/* Release Dates / Upcoming Schedule Strip */}
+      {!isFiltering && upcomingReleases.length > 0 && (
+        <section className="space-y-3.5">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
+              <Calendar className="h-4 w-4 text-violet-400" />
+              Release schedule
             </h2>
-            <p className="mt-1 text-sm text-zinc-400">
-              {isFiltering
-                ? `Showing ${filteredApps.length} matching ${filteredApps.length === 1 ? 'package' : 'packages'}`
-                : 'Browse by category or sort by latest releases, updates, and popularity.'}
-            </p>
           </div>
-          <div className="flex items-center gap-1 rounded-xl bg-[#13131C] p-1 border border-white/[0.06] self-start">
-            {(
-              [
-                ['latest', 'Latest'],
-                ['updated', 'Updated'],
-                ['popular', 'Popular'],
-              ] as const
-            ).map(([key, label]) => (
+          <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-5 px-5 sm:mx-0 sm:px-0">
+            {upcomingReleases.map((app) => (
               <button
-                key={key}
+                key={app.id}
                 type="button"
-                onClick={() => setSortBy(key)}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  sortBy === key
-                    ? 'bg-violet-600 text-white'
-                    : 'text-zinc-400 hover:text-zinc-100'
-                }`}
+                onClick={() => onOpenApp(app)}
+                className="shrink-0 w-[230px] rounded-2xl bg-[#13131C] border border-white/[0.06] p-4 flex items-center gap-3 text-left hover:border-violet-500/40 active:scale-[0.98] transition-all cursor-pointer"
               >
-                {label}
+                <AppIcon
+                  src={app.iconUrl}
+                  name={app.name}
+                  size="sm"
+                  scale={app.iconScale}
+                  accentHue={app.accentHue}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold text-white">
+                    {app.name}
+                  </div>
+                  <div className="mt-0.5 text-xs font-mono tabular-nums text-violet-300">
+                    {formatShortDate(app.releaseDate || app.createdAt)}
+                  </div>
+                </div>
               </button>
             ))}
           </div>
+        </section>
+      )}
+
+      {/* All Apps Catalog */}
+      <section id="catalog" className="space-y-5 scroll-mt-24">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-baseline gap-2.5 min-w-0">
+            <h2 className="text-2xl font-semibold tracking-tight text-white truncate">
+              {isFiltering ? 'Results' : 'All apps'}
+            </h2>
+            <span className="font-mono text-xs tabular-nums text-zinc-400">
+              {filteredApps.length}
+            </span>
+          </div>
+
+          <select
+            aria-label="Sort apps"
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(e.target.value as 'latest' | 'popular' | 'updated')
+            }
+            className="min-h-[38px] rounded-xl bg-[#13131C] px-3.5 py-2 text-xs font-medium text-zinc-200 border border-white/[0.08] focus:border-violet-500 focus:outline-none cursor-pointer"
+          >
+            <option value="latest">Latest</option>
+            <option value="updated">Updated</option>
+            <option value="popular">Trending</option>
+          </select>
         </div>
 
-        {/* Category Filter Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {/* Interactive Category Tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 -mx-5 px-5 sm:mx-0 sm:px-0">
           <button
             type="button"
             onClick={() => onSelectCategory('All')}
-            className={`min-h-[38px] rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`min-h-[40px] rounded-xl px-4 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               selectedCategory === 'All'
                 ? 'bg-white text-[#09090D]'
-                : 'bg-[#13131C] text-zinc-400 border border-white/[0.06] hover:text-white'
+                : 'bg-[#13131C] text-zinc-300 border border-white/[0.07] hover:text-white'
             }`}
           >
-            All Apps
+            All
           </button>
           {APP_CATEGORIES.map((category) => (
             <button
               key={category}
               type="button"
               onClick={() => onSelectCategory(category)}
-              className={`min-h-[38px] rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`min-h-[40px] rounded-xl px-4 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 selectedCategory === category
                   ? 'bg-white text-[#09090D]'
-                  : 'bg-[#13131C] text-zinc-400 border border-white/[0.06] hover:text-white'
+                  : 'bg-[#13131C] text-zinc-300 border border-white/[0.07] hover:text-white'
               }`}
             >
-              {category}
+              {category.replace(' MOD APK', '')}
             </button>
           ))}
         </div>
 
         {filteredApps.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredApps.map((app) => (
-              <AppCard
-                key={app.id}
-                app={app}
-                isFavorite={favorites.includes(app.id)}
-                onOpen={onOpenApp}
-                onDownload={onDownloadApp}
-                onToggleFavorite={onToggleFavorite}
-                onShare={onShare}
-              />
-            ))}
-          </div>
-        ) : apps.length === 0 ? (
-          <div className="rounded-2xl border border-white/[0.07] bg-[#13131C] p-12 text-center">
-            <p className="text-base font-medium text-white">
-              No MOD APKs published yet
-            </p>
-            <p className="mt-1.5 text-sm text-zinc-400">
-              Admins can sign in to upload the first Android MOD APK package.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => onNavigate('admin')}
-                className="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 cursor-pointer"
-              >
-                Open Admin Panel to Upload
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('requests')}
-                className="rounded-xl border border-white/[0.12] px-4 py-2.5 text-sm font-medium text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
-              >
-                Request an app
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-white/[0.07] bg-[#13131C] p-12 text-center">
-            <p className="text-base font-medium text-white">
-              No matching MOD APKs found
-            </p>
-            <p className="mt-1.5 text-sm text-zinc-400">
-              Try clearing your filters or submit an app request for our team to review.
-            </p>
-            <div className="mt-6 flex items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  onSearchChange('');
-                  onSelectCategory('All');
-                }}
-                className="rounded-xl border border-white/[0.12] px-4 py-2 text-sm font-medium text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
-              >
-                Reset filters
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('requests')}
-                className="rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500 cursor-pointer"
-              >
-                Request this app
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Trending MOD Apps */}
-      {!isFiltering && apps.length > 0 && (
-        <section className="space-y-6">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <h2 className="text-2xl font-semibold tracking-tight text-white">
-                Trending MOD apps
-              </h2>
-              <p className="mt-1 text-sm text-zinc-400">
-                Most active community releases downloaded this month.
-              </p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {trendingApps.map((app) => (
-              <AppCard
-                key={app.id}
-                app={app}
-                isFavorite={favorites.includes(app.id)}
-                onOpen={onOpenApp}
-                onDownload={onDownloadApp}
-                onToggleFavorite={onToggleFavorite}
-                onShare={onShare}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Split Section: Popular Downloads & Recent Updates */}
-      {!isFiltering && apps.length > 0 && (
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-          <div className="lg:col-span-7 space-y-4">
-            <div className="flex items-end justify-between">
-              <h2 className="text-2xl font-semibold tracking-tight text-white">
-                Popular downloads
-              </h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setSortBy('popular');
-                  document.getElementById('catalog')?.scrollIntoView({behavior: 'smooth'});
-                }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
-              >
-                Sort catalog
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <div>
-              {popularApps.map((app, i) => (
+          <>
+            {/* Mobile: Buttery-smooth compact horizontal app rows */}
+            <div className="md:hidden divide-y divide-white/[0.06] rounded-2xl bg-[#13131C] border border-white/[0.06] px-4">
+              {filteredApps.map((app, i) => (
                 <AppCompactRow
                   key={app.id}
                   index={i + 1}
@@ -557,101 +464,133 @@ export function HomeView({
                 />
               ))}
             </div>
-          </div>
 
-          <div className="lg:col-span-5 space-y-4">
-            <div className="flex items-end justify-between">
-              <h2 className="text-2xl font-semibold tracking-tight text-white">
-                New updates
-              </h2>
+            {/* Tablet & Desktop: Spacious multi-column card grid */}
+            <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredApps.map((app) => (
+                <AppCard
+                  key={app.id}
+                  app={app}
+                  isFavorite={favorites.includes(app.id)}
+                  onOpen={onOpenApp}
+                  onDownload={onDownloadApp}
+                  onToggleFavorite={onToggleFavorite}
+                  onShare={onShare}
+                />
+              ))}
+            </div>
+          </>
+        ) : apps.length === 0 ? (
+          <div className="rounded-2xl border border-white/[0.07] bg-[#13131C] p-10 text-center space-y-4">
+            <Download className="mx-auto h-7 w-7 text-zinc-500" />
+            <div>
+              <p className="text-base font-medium text-white">
+                No APKs published yet
+              </p>
+              <p className="mt-1 text-sm text-zinc-400">
+                Sign in to Admin Panel to publish your first release.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={() => onNavigate('updates')}
-                className="inline-flex items-center gap-1 text-xs font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
+                onClick={() => onNavigate('admin')}
+                className="min-h-[42px] rounded-xl bg-violet-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-violet-500 cursor-pointer"
               >
-                Full log
-                <ArrowRight className="h-3.5 w-3.5" />
+                Open Admin Panel
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('requests')}
+                className="min-h-[42px] rounded-xl border border-white/[0.12] px-4 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
+              >
+                Request an app
               </button>
             </div>
-            <div className="rounded-2xl bg-[#13131C] border border-white/[0.06] divide-y divide-white/[0.06]">
-              {(updates.slice(0, 4).length > 0 ? updates.slice(0, 4) : []).map((upd) => (
-                <button
-                  key={upd.id}
-                  type="button"
-                  onClick={() => {
-                    const matched = apps.find((a) => a.id === upd.appId);
-                    if (matched) onOpenApp(matched);
-                  }}
-                  className="w-full p-4 text-left hover:bg-white/[0.03] transition-colors cursor-pointer flex items-start gap-3.5"
-                >
-                  <AppIcon
-                    src={upd.appIcon}
-                    name={upd.appName}
-                    size="sm"
-                    scale={upd.iconScale}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-semibold text-white">
-                        {upd.appName}
-                      </span>
-                      <span className="font-mono text-[11px] tabular-nums text-violet-300 shrink-0">
-                        v{upd.version}
-                      </span>
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400">
-                      {upd.summary}
-                    </p>
-                    <div className="mt-1.5 text-[11px] text-zinc-500">
-                      {upd.type === 'new' ? 'New upload' : 'Version update'} · {formatRelativeDate(upd.date)}
-                    </div>
-                  </div>
-                </button>
-              ))}
-              {recentlyUpdated.length === 0 && (
-                <div className="p-6 text-sm text-zinc-400">
-                  No updates published yet.
-                </div>
-              )}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-white/[0.07] bg-[#13131C] p-10 text-center space-y-4">
+            <p className="text-base font-medium text-white">
+              No matching apps found
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  onSearchChange('');
+                  onSelectCategory('All');
+                }}
+                className="min-h-[40px] rounded-xl border border-white/[0.12] px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
+              >
+                Reset filters
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('requests')}
+                className="min-h-[40px] rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 cursor-pointer"
+              >
+                Request app
+              </button>
             </div>
+          </div>
+        )}
+      </section>
+
+      {/* Recent Updates Log */}
+      {!isFiltering && updates.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold tracking-tight text-white">
+              Recent updates
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('updates')}
+              className="inline-flex items-center gap-1 text-xs font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
+            >
+              View all
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="rounded-2xl bg-[#13131C] border border-white/[0.06] divide-y divide-white/[0.06]">
+            {updates.slice(0, 4).map((upd) => (
+              <button
+                key={upd.id}
+                type="button"
+                onClick={() => {
+                  const matched = apps.find((a) => a.id === upd.appId);
+                  if (matched) onOpenApp(matched);
+                }}
+                className="w-full p-4 text-left hover:bg-white/[0.03] transition-colors cursor-pointer flex items-center gap-3.5"
+              >
+                <AppIcon
+                  src={upd.appIcon}
+                  name={upd.appName}
+                  size="sm"
+                  scale={upd.iconScale}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-semibold text-white">
+                      {upd.appName}
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums text-violet-300 shrink-0">
+                      v{upd.version}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-zinc-400">
+                    {upd.summary}
+                  </p>
+                  <div className="mt-1 text-[11px] text-zinc-500">
+                    {upd.type === 'new' ? 'New upload' : 'Updated'} ·{' '}
+                    {formatRelativeDate(upd.date)}
+                  </div>
+                </div>
+              </button>
+            ))}
           </div>
         </section>
       )}
-
-      {/* Telegram Community Integration Section */}
-      <section className="rounded-3xl bg-[#13131C] border border-white/[0.07] p-7 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2 max-w-xl">
-          <div className="text-xs font-medium text-violet-300">
-            Community channel
-          </div>
-          <h2 className="text-2xl font-semibold tracking-tight text-white">
-            Get instant release alerts on Telegram
-          </h2>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            Follow our official Telegram channel for changelog announcements, newly uploaded open-source builds, and quick updates on approved user requests.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          {telegramHref && (
-            <a
-              href={telegramHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-violet-600 px-6 py-3 text-sm font-semibold text-white hover:bg-violet-500 active:scale-[0.98] transition-all whitespace-nowrap"
-            >
-              <Send className="h-4 w-4" />
-              {settings.telegramLabel || 'Join Telegram'}
-            </a>
-          )}
-          <button
-            type="button"
-            onClick={() => onNavigate('requests')}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/[0.12] px-5 py-3 text-sm font-medium text-zinc-200 hover:bg-white/[0.05] transition-colors cursor-pointer whitespace-nowrap"
-          >
-            Request an APK
-          </button>
-        </div>
-      </section>
     </div>
   );
 }
