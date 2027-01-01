@@ -12,6 +12,14 @@
         "announcementText": { "type": "string", "maxLength": 300 },
         "legalNotice": { "type": "string", "maxLength": 800 },
         "showTelegramPopup": { "type": "boolean" },
+        "showAnnouncementBanner": { "type": "boolean" },
+        "announcementBannerText": { "type": "string", "maxLength": 160 },
+        "showSponsorBanner": { "type": "boolean" },
+        "sponsorBannerTitle": { "type": "string", "maxLength": 80 },
+        "sponsorBannerSubtitle": { "type": "string", "maxLength": 160 },
+        "sponsorBannerImageUrl": { "type": "string", "maxLength": 180000 },
+        "sponsorBannerButtonLabel": { "type": "string", "maxLength": 32 },
+        "sponsorBannerUrl": { "type": "string", "maxLength": 500 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [

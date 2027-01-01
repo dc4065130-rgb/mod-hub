@@ -148,6 +148,23 @@ export function AdminPanel({
   const [annBannerText, setAnnBannerText] = useState(
     settings.announcementBannerText || '',
   );
+  const [showSponsorBanner, setShowSponsorBanner] = useState(
+    Boolean(settings.showSponsorBanner),
+  );
+  const [sponsorTitle, setSponsorTitle] = useState(
+    settings.sponsorBannerTitle || '',
+  );
+  const [sponsorSubtitle, setSponsorSubtitle] = useState(
+    settings.sponsorBannerSubtitle || '',
+  );
+  const [sponsorImageUrl, setSponsorImageUrl] = useState(
+    settings.sponsorBannerImageUrl || '',
+  );
+  const [sponsorButtonLabel, setSponsorButtonLabel] = useState(
+    settings.sponsorBannerButtonLabel || 'Check Offer',
+  );
+  const [sponsorUrl, setSponsorUrl] = useState(settings.sponsorBannerUrl || '');
+  const [uploadingSponsorImg, setUploadingSponsorImg] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
 
   useEffect(() => {
@@ -159,6 +176,12 @@ export function AdminPanel({
     setShowTgPopup(settings.showTelegramPopup !== false);
     setShowAnnBanner(Boolean(settings.showAnnouncementBanner));
     setAnnBannerText(settings.announcementBannerText || '');
+    setShowSponsorBanner(Boolean(settings.showSponsorBanner));
+    setSponsorTitle(settings.sponsorBannerTitle || '');
+    setSponsorSubtitle(settings.sponsorBannerSubtitle || '');
+    setSponsorImageUrl(settings.sponsorBannerImageUrl || '');
+    setSponsorButtonLabel(settings.sponsorBannerButtonLabel || 'Check Offer');
+    setSponsorUrl(settings.sponsorBannerUrl || '');
   }, [settings]);
 
   useEffect(() => {
@@ -591,13 +614,34 @@ export function AdminPanel({
         showTelegramPopup: showTgPopup,
         showAnnouncementBanner: showAnnBanner,
         announcementBannerText: annBannerText,
+        showSponsorBanner,
+        sponsorBannerTitle: sponsorTitle,
+        sponsorBannerSubtitle: sponsorSubtitle,
+        sponsorBannerImageUrl: sponsorImageUrl,
+        sponsorBannerButtonLabel: sponsorButtonLabel,
+        sponsorBannerUrl: sponsorUrl,
       });
       await onDataChanged();
-      setFeedback('Store and Telegram settings saved permanently.');
+      setFeedback('Store, Telegram & Sponsor Banner settings saved permanently.');
     } catch (err) {
       setErrorMsg(formatReadableError(err, 'Failed to save settings.'));
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleSponsorImageFile = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingSponsorImg(true);
+    setErrorMsg('');
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 320, 140000);
+      setSponsorImageUrl(dataUrl);
+      setFeedback('Sponsor image ready. Tap "Save settings" to publish.');
+    } catch (err) {
+      setErrorMsg(formatReadableError(err, 'Could not process image.'));
+    } finally {
+      setUploadingSponsorImg(false);
     }
   };
 
@@ -1685,6 +1729,128 @@ export function AdminPanel({
               placeholder="e.g., Story TV v1.1 coming tonight! Stay tuned."
               className="w-full rounded-xl bg-[#13131C] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
             />
+          </div>
+
+          <div className="rounded-xl bg-[#0D0D14] border border-amber-500/30 p-4 space-y-3.5">
+            <label className="flex items-start gap-3 text-xs leading-relaxed text-zinc-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showSponsorBanner}
+                onChange={(e) => setShowSponsorBanner(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-amber-500"
+              />
+              <span>
+                <span className="block font-semibold text-amber-200">
+                  Sponsor / Promo Banner (Monetization ON / OFF)
+                </span>
+                <span className="block mt-0.5 text-zinc-400">
+                  Show a clean Sponsored card on the Home screen for affiliate offers, paid promotions, or partner channels.
+                </span>
+              </span>
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="sp-title" className="block text-[11px] font-medium text-zinc-400">
+                  Banner title
+                </label>
+                <input
+                  id="sp-title"
+                  maxLength={80}
+                  value={sponsorTitle}
+                  onChange={(e) => setSponsorTitle(e.target.value)}
+                  placeholder="e.g., Best Budget Gaming Earbuds"
+                  className="w-full rounded-xl bg-[#13131C] px-3 py-2 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="sp-btn" className="block text-[11px] font-medium text-zinc-400">
+                  Button label
+                </label>
+                <input
+                  id="sp-btn"
+                  maxLength={32}
+                  value={sponsorButtonLabel}
+                  onChange={(e) => setSponsorButtonLabel(e.target.value)}
+                  placeholder="Check Offer"
+                  className="w-full rounded-xl bg-[#13131C] px-3 py-2 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="sp-sub" className="block text-[11px] font-medium text-zinc-400">
+                Short description
+              </label>
+              <input
+                id="sp-sub"
+                maxLength={160}
+                value={sponsorSubtitle}
+                onChange={(e) => setSponsorSubtitle(e.target.value)}
+                placeholder="e.g., Flat 40% off on Amazon today"
+                className="w-full rounded-xl bg-[#13131C] px-3 py-2 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-amber-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="sp-url" className="block text-[11px] font-medium text-zinc-400">
+                Offer / Sponsor link (https://)
+              </label>
+              <input
+                id="sp-url"
+                type="url"
+                maxLength={500}
+                value={sponsorUrl}
+                onChange={(e) => setSponsorUrl(e.target.value)}
+                placeholder="https://amzn.to/..."
+                className="w-full rounded-xl bg-[#13131C] px-3 py-2 text-sm font-mono text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-amber-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="sp-img" className="block text-[11px] font-medium text-zinc-400">
+                Logo / Thumbnail image (optional)
+              </label>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {sponsorImageUrl && (
+                  <img
+                    src={sponsorImageUrl}
+                    alt="Sponsor preview"
+                    className="h-11 w-11 rounded-xl object-cover border border-white/[0.12] shrink-0"
+                  />
+                )}
+                <input
+                  id="sp-img"
+                  value={sponsorImageUrl}
+                  onChange={(e) => setSponsorImageUrl(e.target.value)}
+                  placeholder="https://... or upload"
+                  className="flex-1 min-w-[160px] rounded-xl bg-[#13131C] px-3 py-2 text-xs text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-amber-500 focus:outline-none"
+                />
+                <label className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] px-3 py-2 text-xs font-medium text-zinc-200 cursor-pointer shrink-0">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{uploadingSponsorImg ? 'Loading...' : 'Upload'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      void handleSponsorImageFile(file);
+                    }}
+                  />
+                </label>
+                {sponsorImageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setSponsorImageUrl('')}
+                    className="text-xs text-zinc-400 hover:text-rose-300 cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
           <label className="flex items-start gap-3 rounded-xl bg-[#0D0D14] border border-white/[0.08] p-4 text-xs leading-relaxed text-zinc-300 cursor-pointer">

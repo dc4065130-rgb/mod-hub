@@ -113,6 +113,12 @@ export interface StoreSettings {
   showTelegramPopup?: boolean;
   showAnnouncementBanner?: boolean;
   announcementBannerText?: string;
+  showSponsorBanner?: boolean;
+  sponsorBannerTitle?: string;
+  sponsorBannerSubtitle?: string;
+  sponsorBannerImageUrl?: string;
+  sponsorBannerButtonLabel?: string;
+  sponsorBannerUrl?: string;
 }
 
 export interface StoreStats {

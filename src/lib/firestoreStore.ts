@@ -47,6 +47,12 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   showTelegramPopup: true,
   showAnnouncementBanner: false,
   announcementBannerText: '',
+  showSponsorBanner: false,
+  sponsorBannerTitle: '',
+  sponsorBannerSubtitle: '',
+  sponsorBannerImageUrl: '',
+  sponsorBannerButtonLabel: 'Check Offer',
+  sponsorBannerUrl: '',
 };
 
 function toIsoString(val: unknown): string {
@@ -266,6 +272,15 @@ export async function fetchStoreBootstrap(): Promise<BootstrapPayload> {
             ? d.showAnnouncementBanner
             : false,
         announcementBannerText: String(d.announcementBannerText || ''),
+        showSponsorBanner:
+          typeof d.showSponsorBanner === 'boolean' ? d.showSponsorBanner : false,
+        sponsorBannerTitle: String(d.sponsorBannerTitle || ''),
+        sponsorBannerSubtitle: String(d.sponsorBannerSubtitle || ''),
+        sponsorBannerImageUrl: String(d.sponsorBannerImageUrl || ''),
+        sponsorBannerButtonLabel: String(
+          d.sponsorBannerButtonLabel || 'Check Offer',
+        ),
+        sponsorBannerUrl: String(d.sponsorBannerUrl || ''),
       };
     }
   } catch (err) {
@@ -828,6 +843,17 @@ export async function adminSaveSettings(
   if ((next.telegramUrl || '').trim() && !tgUrl) {
     throw new Error('Telegram URL must start with https:// or http://');
   }
+  const sponsorUrlRaw = (next.sponsorBannerUrl ?? '').trim();
+  const sponsorBannerUrl = sanitizeHttpUrl(sponsorUrlRaw, 500);
+  if (sponsorUrlRaw && !sponsorBannerUrl) {
+    throw new Error('Sponsor link must start with https:// or http://');
+  }
+  const sponsorImageRaw = (next.sponsorBannerImageUrl ?? '').trim();
+  if (sponsorImageRaw && !isAllowedIconUrl(sponsorImageRaw)) {
+    throw new Error(
+      'Sponsor image must be a valid https:// URL or compressed image.',
+    );
+  }
   const merged: StoreSettings = {
     storeName: (next.storeName || DEFAULT_STORE_SETTINGS.storeName).trim().slice(0, 80),
     telegramUrl: tgUrl,
@@ -854,6 +880,19 @@ export async function adminSaveSettings(
     announcementBannerText: (next.announcementBannerText ?? '')
       .trim()
       .slice(0, 160),
+    showSponsorBanner:
+      typeof next.showSponsorBanner === 'boolean'
+        ? next.showSponsorBanner
+        : false,
+    sponsorBannerTitle: (next.sponsorBannerTitle ?? '').trim().slice(0, 80),
+    sponsorBannerSubtitle: (next.sponsorBannerSubtitle ?? '').trim().slice(0, 160),
+    sponsorBannerImageUrl: sponsorImageRaw.slice(0, 180000),
+    sponsorBannerButtonLabel: (
+      next.sponsorBannerButtonLabel || 'Check Offer'
+    )
+      .trim()
+      .slice(0, 32),
+    sponsorBannerUrl,
   };
   try {
     await setDoc(doc(db, 'settings', 'public'), {

@@ -73,6 +73,7 @@ export function HomeView({
   const [sortBy, setSortBy] = useState<'latest' | 'popular' | 'updated' | 'az'>('latest');
   const [activeSlide, setActiveSlide] = useState(0);
   const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [sponsorDismissed, setSponsorDismissed] = useState(false);
   const carouselRef = useRef<HTMLDivElement | null>(null);
 
   const featuredSlides = useMemo(() => {
@@ -168,6 +169,18 @@ export function HomeView({
     Boolean(settings.showAnnouncementBanner) &&
     bannerText.length > 0 &&
     !bannerDismissed &&
+    !isFiltering;
+
+  const sponsorHref = safeExternalHref(settings.sponsorBannerUrl || '');
+  const sponsorTitle = (settings.sponsorBannerTitle || '').trim();
+  const sponsorSubtitle = (settings.sponsorBannerSubtitle || '').trim();
+  const sponsorButton = (settings.sponsorBannerButtonLabel || 'Check Offer').trim();
+  const sponsorImage = (settings.sponsorBannerImageUrl || '').trim();
+  const showSponsorCard =
+    Boolean(settings.showSponsorBanner) &&
+    sponsorTitle.length > 0 &&
+    Boolean(sponsorHref) &&
+    !sponsorDismissed &&
     !isFiltering;
 
   return (
@@ -405,6 +418,53 @@ export function HomeView({
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
         </a>
+      )}
+
+      {/* Admin-Controlled Monetization / Sponsor Promo Card */}
+      {showSponsorCard && sponsorHref && (
+        <div className="relative rounded-2xl bg-[#14131D] border border-amber-500/30 p-4 flex items-center justify-between gap-3.5">
+          <a
+            href={sponsorHref}
+            target="_blank"
+            rel="noopener noreferrer sponsored"
+            className="flex items-center gap-3.5 min-w-0 flex-1 group"
+          >
+            {sponsorImage && (
+              <img
+                src={sponsorImage}
+                alt={sponsorTitle}
+                className="h-12 w-12 rounded-xl object-cover border border-white/[0.1] shrink-0"
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-amber-300 bg-amber-500/15 border border-amber-500/25 px-1.5 py-0.5 rounded">
+                  Sponsored
+                </span>
+              </div>
+              <div className="mt-1 truncate text-sm font-semibold text-white group-hover:text-amber-200 transition-colors">
+                {sponsorTitle}
+              </div>
+              {sponsorSubtitle && (
+                <div className="truncate text-xs text-zinc-400">
+                  {sponsorSubtitle}
+                </div>
+              )}
+            </div>
+            <span className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-amber-500 hover:bg-amber-400 px-3.5 py-2 text-xs font-bold text-[#09090D] whitespace-nowrap shrink-0 transition-colors">
+              {sponsorButton}
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </span>
+          </a>
+          <button
+            type="button"
+            aria-label="Dismiss sponsored banner"
+            onClick={() => setSponsorDismissed(true)}
+            className="p-1.5 rounded-lg text-zinc-500 hover:text-white hover:bg-white/[0.06] shrink-0 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       )}
 
       {/* Release Dates / Upcoming Schedule Strip */}

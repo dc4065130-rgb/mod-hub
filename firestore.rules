@@ -69,7 +69,10 @@ service cloud.firestore {
         data.keys().hasOnly([
           'storeName', 'telegramUrl', 'telegramLabel',
           'supportEmail', 'announcementText', 'legalNotice', 'showTelegramPopup',
-          'showAnnouncementBanner', 'announcementBannerText', 'updatedAt'
+          'showAnnouncementBanner', 'announcementBannerText',
+          'showSponsorBanner', 'sponsorBannerTitle', 'sponsorBannerSubtitle',
+          'sponsorBannerImageUrl', 'sponsorBannerButtonLabel', 'sponsorBannerUrl',
+          'updatedAt'
         ]) &&
         data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 80 &&
         isSafeHttpOrEmpty(data.telegramUrl, 300) &&
@@ -80,6 +83,12 @@ service cloud.firestore {
         (!('showTelegramPopup' in data) || data.showTelegramPopup is bool) &&
         (!('showAnnouncementBanner' in data) || data.showAnnouncementBanner is bool) &&
         (!('announcementBannerText' in data) || (data.announcementBannerText is string && data.announcementBannerText.size() <= 160)) &&
+        (!('showSponsorBanner' in data) || data.showSponsorBanner is bool) &&
+        (!('sponsorBannerTitle' in data) || (data.sponsorBannerTitle is string && data.sponsorBannerTitle.size() <= 80)) &&
+        (!('sponsorBannerSubtitle' in data) || (data.sponsorBannerSubtitle is string && data.sponsorBannerSubtitle.size() <= 160)) &&
+        (!('sponsorBannerImageUrl' in data) || isSafeUrlOrEmpty(data.sponsorBannerImageUrl, 180000)) &&
+        (!('sponsorBannerButtonLabel' in data) || (data.sponsorBannerButtonLabel is string && data.sponsorBannerButtonLabel.size() <= 32)) &&
+        (!('sponsorBannerUrl' in data) || isSafeHttpOrEmpty(data.sponsorBannerUrl, 500)) &&
         data.updatedAt is timestamp;
     }
 
@@ -270,7 +279,10 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly([
           'storeName', 'telegramUrl', 'telegramLabel',
           'supportEmail', 'announcementText', 'legalNotice', 'showTelegramPopup',
-          'showAnnouncementBanner', 'announcementBannerText', 'updatedAt'
+          'showAnnouncementBanner', 'announcementBannerText',
+          'showSponsorBanner', 'sponsorBannerTitle', 'sponsorBannerSubtitle',
+          'sponsorBannerImageUrl', 'sponsorBannerButtonLabel', 'sponsorBannerUrl',
+          'updatedAt'
         ]) &&
         isAdmin();
       allow delete: if isVerified() && isValidId(settingId) && isAdmin();
