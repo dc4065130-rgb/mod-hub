@@ -1,7 +1,6 @@
 import {signInWithPopup, type User} from 'firebase/auth';
 import {type FormEvent, useEffect, useState} from 'react';
 import {
-  AlertCircle,
   ArrowLeft,
   Check,
   Copy,
@@ -493,17 +492,6 @@ export function AppDetailView({
                 {settings.telegramLabel || 'Join Telegram'}
               </a>
             )}
-
-            {/* Safety Notice */}
-            <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3.5 text-xs leading-relaxed text-amber-100/90 flex items-start gap-2.5">
-              <AlertCircle className="h-4 w-4 shrink-0 text-amber-300 mt-0.5" />
-              <span>
-                <span className="font-semibold text-amber-200">
-                  A checksum is not a safety guarantee.
-                </span>{' '}
-                SHA-256 confirms the file matches the catalog; Android&apos;s package installer and Play Protect remain the final check.
-              </span>
-            </div>
 
             {/* Complete Information Card */}
             <div className="space-y-1.5 pt-1">
