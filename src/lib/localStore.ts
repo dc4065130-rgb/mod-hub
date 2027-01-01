@@ -135,3 +135,25 @@ export function writeCachedCatalog(payload: BootstrapPayload): void {
   }
 }
 
+const WATCHLIST_KEY = 'cinepulse_watchlist_v1';
+
+export function readMovieWatchlist(): string[] {
+  try {
+    const raw = localStorage.getItem(WATCHLIST_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeMovieWatchlist(ids: string[]): void {
+  try {
+    localStorage.setItem(WATCHLIST_KEY, JSON.stringify(ids));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+

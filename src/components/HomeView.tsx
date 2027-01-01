@@ -393,7 +393,7 @@ export function HomeView({
             </span>
             <div className="min-w-0">
               <div className="truncate text-sm font-bold leading-tight">
-                {settings.storeName || 'MOD HUB'} on Telegram
+                ModFlix on Telegram
               </div>
               <div className="mt-0.5 truncate text-xs text-white/90">
                 {tgHandle} · New releases & updates first

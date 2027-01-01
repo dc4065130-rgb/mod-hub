@@ -22,6 +22,9 @@ import {
   type BootstrapPayload,
   type BrokenLinkReport,
   type ModApp,
+  type MovieCategory,
+  type MovieItem,
+  type OttPlatform,
   type ReportStatus,
   type RequestStatus,
   type StoreSettings,
@@ -33,14 +36,14 @@ import {OperationType, db, handleFirestoreError} from './firebase.ts';
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'dc8128881660@gmail.com';
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
-  storeName: 'MOD HUB',
+  storeName: 'ModFlix',
   telegramUrl: 'https://t.me/modapp60',
-  telegramLabel: 'Join MOD HUB on Telegram',
+  telegramLabel: 'Join ModFlix on Telegram',
   supportEmail: 'community@modhub.example',
   announcementText:
     'All hosted packages are community-verified open-source, homebrew, or developer-authorized builds.',
   legalNotice:
-    'MOD HUB exclusively distributes legally shareable Android APK files (open-source, homebrew, creative-commons, and developer-authorized modifications). We never host pirated software, cracked paid licenses, or copyrighted material without authorization.',
+    'ModFlix exclusively distributes legally shareable Android APK files (open-source, homebrew, creative-commons, and developer-authorized modifications). We never host pirated software, cracked paid licenses, or copyrighted material without authorization.',
   showTelegramPopup: true,
   showAnnouncementBanner: false,
   announcementBannerText: '',
@@ -511,7 +514,7 @@ export async function adminCreateApp(
   const minAndroid = (input.minAndroid.trim() || 'Android 9.0+').slice(0, 40);
   const fileSizeLabel = (input.fileSizeLabel.trim() || 'APK').slice(0, 32);
   const description = input.description.trim().slice(0, 2500);
-  const changelog = (input.changelog.trim() || 'Release published on MOD HUB.').slice(
+  const changelog = (input.changelog.trim() || 'Release published on ModFlix.').slice(
     0,
     800,
   );
@@ -1000,3 +1003,151 @@ export async function adminDeleteReport(id: string): Promise<void> {
     handleFirestoreError(err, OperationType.DELETE, `reports/${id}`);
   }
 }
+
+// ── CinePulse: Movies, Trailers & Web Series (/movies/{movieId}) ────────────
+
+function normalizeMovieDoc(
+  id: string,
+  data: Record<string, unknown>,
+): MovieItem {
+  return {
+    id,
+    title: String(data.title || ''),
+    type: data.type === 'series' ? 'series' : 'movie',
+    category: (data.category as MovieCategory) || 'Upcoming',
+    language: String(data.language || 'Hindi'),
+    releaseDate: String(data.releaseDate || ''),
+    ottPlatform: (data.ottPlatform as OttPlatform) || 'Theatres',
+    watchUrl: String(data.watchUrl || ''),
+    trailerUrl: String(data.trailerUrl || ''),
+    posterUrl: String(data.posterUrl || ''),
+    synopsis: String(data.synopsis || ''),
+    cast: String(data.cast || ''),
+    rating: Number(data.rating || 0),
+    durationOrEpisodes: String(data.durationOrEpisodes || ''),
+    isFeatured: Boolean(data.isFeatured),
+    ownerId: typeof data.ownerId === 'string' ? data.ownerId : undefined,
+    createdAt: toIsoString(data.createdAt),
+    updatedAt: toIsoString(data.updatedAt),
+  };
+}
+
+export interface SaveMovieInput {
+  title: string;
+  type: 'movie' | 'series';
+  category: MovieCategory;
+  language: string;
+  releaseDate: string;
+  ottPlatform: OttPlatform;
+  watchUrl: string;
+  trailerUrl: string;
+  posterUrl: string;
+  synopsis: string;
+  cast: string;
+  rating: number;
+  durationOrEpisodes: string;
+  isFeatured: boolean;
+}
+
+export async function fetchMovies(): Promise<MovieItem[]> {
+  try {
+    const q = query(
+      collection(db, 'movies'),
+      orderBy('createdAt', 'desc'),
+      limit(100),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => normalizeMovieDoc(d.id, d.data()));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'movies');
+  }
+}
+
+export async function adminCreateMovie(
+  user: User,
+  input: SaveMovieInput,
+): Promise<void> {
+  const title = input.title.trim().slice(0, 100);
+  if (!title) throw new Error('Title is required.');
+  if (!isAllowedIconUrl(input.posterUrl)) {
+    throw new Error('Poster must be a valid https:// URL or compressed image.');
+  }
+  const trailerUrl = sanitizeHttpUrl(input.trailerUrl, 500);
+  const watchUrl = sanitizeHttpUrl(input.watchUrl, 500);
+  const rating = Math.max(0, Math.min(10, Number(input.rating) || 0));
+  const id = makeSafeId('mov');
+  const path = `movies/${id}`;
+
+  try {
+    await setDoc(doc(db, 'movies', id), {
+      id,
+      title,
+      type: input.type === 'series' ? 'series' : 'movie',
+      category: input.category,
+      language: (input.language.trim() || 'Hindi').slice(0, 40),
+      releaseDate: input.releaseDate.trim().slice(0, 40),
+      ottPlatform: input.ottPlatform,
+      watchUrl,
+      trailerUrl,
+      posterUrl: input.posterUrl.slice(0, 180000),
+      synopsis: input.synopsis.trim().slice(0, 1500),
+      cast: input.cast.trim().slice(0, 300),
+      rating: Number(rating.toFixed(1)),
+      durationOrEpisodes: input.durationOrEpisodes.trim().slice(0, 60),
+      isFeatured: Boolean(input.isFeatured),
+      ownerId: user.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function adminUpdateMovie(
+  existing: MovieItem,
+  input: SaveMovieInput,
+): Promise<void> {
+  const title = input.title.trim().slice(0, 100);
+  if (!title) throw new Error('Title is required.');
+  if (!isAllowedIconUrl(input.posterUrl)) {
+    throw new Error('Poster must be a valid https:// URL or compressed image.');
+  }
+  const trailerUrl = sanitizeHttpUrl(input.trailerUrl, 500);
+  const watchUrl = sanitizeHttpUrl(input.watchUrl, 500);
+  const rating = Math.max(0, Math.min(10, Number(input.rating) || 0));
+  const path = `movies/${existing.id}`;
+
+  try {
+    await updateDoc(doc(db, 'movies', existing.id), {
+      title,
+      type: input.type === 'series' ? 'series' : 'movie',
+      category: input.category,
+      language: (input.language.trim() || 'Hindi').slice(0, 40),
+      releaseDate: input.releaseDate.trim().slice(0, 40),
+      ottPlatform: input.ottPlatform,
+      watchUrl,
+      trailerUrl,
+      posterUrl: (input.posterUrl || existing.posterUrl).slice(0, 180000),
+      synopsis: input.synopsis.trim().slice(0, 1500),
+      cast: input.cast.trim().slice(0, 300),
+      rating: Number(rating.toFixed(1)),
+      durationOrEpisodes: input.durationOrEpisodes.trim().slice(0, 60),
+      isFeatured: Boolean(input.isFeatured),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function adminDeleteMovie(movieId: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'movies', movieId));
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `movies/${movieId}`);
+  }
+}
+

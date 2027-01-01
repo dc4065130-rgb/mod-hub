@@ -144,3 +144,50 @@ export interface LocalDownloadEntry {
   iconScale?: number;
   downloadedAt: string;
 }
+
+// ── CinePulse: Movies, Trailers & Web Series (removable module) ─────────────
+export const MOVIE_CATEGORIES = [
+  'Bollywood',
+  'South Hindi',
+  'Hollywood',
+  'Web Series',
+  'Upcoming',
+] as const;
+
+export type MovieCategory = (typeof MOVIE_CATEGORIES)[number];
+
+export const OTT_PLATFORMS = [
+  'Theatres',
+  'Netflix',
+  'Prime Video',
+  'JioHotstar',
+  'SonyLIV',
+  'ZEE5',
+  'MX Player',
+  'YouTube',
+  'Other',
+] as const;
+
+export type OttPlatform = (typeof OTT_PLATFORMS)[number];
+
+export interface MovieItem {
+  id: string;
+  title: string;
+  type: 'movie' | 'series';
+  category: MovieCategory;
+  language: string;
+  releaseDate: string;
+  ottPlatform: OttPlatform;
+  watchUrl?: string;
+  trailerUrl: string;
+  posterUrl: string;
+  synopsis: string;
+  cast: string;
+  rating: number;
+  durationOrEpisodes: string;
+  isFeatured: boolean;
+  ownerId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+

@@ -219,6 +219,39 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidMovieItem(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'type', 'category', 'language', 'releaseDate',
+          'ottPlatform', 'watchUrl', 'trailerUrl', 'posterUrl', 'synopsis',
+          'cast', 'rating', 'durationOrEpisodes', 'isFeatured',
+          'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'type', 'category', 'language', 'releaseDate',
+          'ottPlatform', 'watchUrl', 'trailerUrl', 'posterUrl', 'synopsis',
+          'cast', 'rating', 'durationOrEpisodes', 'isFeatured',
+          'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.type in ['movie', 'series'] &&
+        data.category in ['Bollywood', 'South Hindi', 'Hollywood', 'Web Series', 'Upcoming'] &&
+        data.language is string && data.language.size() <= 40 &&
+        data.releaseDate is string && data.releaseDate.size() <= 40 &&
+        data.ottPlatform is string && data.ottPlatform.size() <= 40 &&
+        isSafeHttpOrEmpty(data.watchUrl, 500) &&
+        isSafeHttpOrEmpty(data.trailerUrl, 500) &&
+        isSafeUrlOrEmpty(data.posterUrl, 180000) &&
+        data.synopsis is string && data.synopsis.size() <= 1500 &&
+        data.cast is string && data.cast.size() <= 300 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 10 &&
+        data.durationOrEpisodes is string && data.durationOrEpisodes.size() <= 60 &&
+        data.isFeatured is bool &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // ── /settings/{settingId} ──────────────────────────────────────────────
     match /settings/{settingId} {
       allow get: if isValidId(settingId) && settingId == 'public';
@@ -454,6 +487,34 @@ service cloud.firestore {
         isAdmin() &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
       allow delete: if isVerified() && isValidId(reportId) && isAdmin();
+    }
+
+    // ── /movies/{movieId} (CinePulse removable module) ─────────────────────
+    match /movies/{movieId} {
+      allow get: if isValidId(movieId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isVerified() &&
+        isValidId(movieId) &&
+        isValidMovieItem(incoming()) &&
+        incoming().id == movieId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(movieId) &&
+        isValidMovieItem(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'type', 'category', 'language', 'releaseDate',
+          'ottPlatform', 'watchUrl', 'trailerUrl', 'posterUrl', 'synopsis',
+          'cast', 'rating', 'durationOrEpisodes', 'isFeatured', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(movieId) && isAdmin();
     }
 
     // ── /admins/{uid} ──────────────────────────────────────────────────────

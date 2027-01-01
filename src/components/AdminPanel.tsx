@@ -13,6 +13,7 @@ import {
   Clock,
   Download,
   ExternalLink,
+  Film,
   Flag,
   Image as ImageIcon,
   Lock,
@@ -53,6 +54,7 @@ import {
   compressImageToDataUrl,
 } from '../lib/firestoreStore.ts';
 import {formatDownloadCount, formatShortDate} from '../lib/format.ts';
+import {AdminMoviesSection} from './AdminMoviesSection.tsx';
 import {AppIcon} from './AppIcon.tsx';
 
 interface AdminPanelProps {
@@ -64,7 +66,7 @@ interface AdminPanelProps {
   onDownloadApp: (app: ModApp) => void;
 }
 
-type AdminTab = 'apps' | 'upload' | 'requests' | 'reports' | 'settings';
+type AdminTab = 'apps' | 'upload' | 'movies' | 'requests' | 'reports' | 'settings';
 
 function formatReadableError(err: unknown, fallback: string): string {
   const raw = err instanceof Error ? err.message : fallback;
@@ -495,7 +497,7 @@ export function AdminPanel({
         setFeedback(`Updated "${name}" permanently in cloud storage.`);
       } else {
         await adminCreateApp(user, payload, apps);
-        setFeedback(`Published "${name}" permanently to MOD HUB.`);
+        setFeedback(`Published "${name}" permanently to ModFlix.`);
       }
       await onDataChanged();
       resetForm();
@@ -580,7 +582,7 @@ export function AdminPanel({
     setFeedback('');
     try {
       await adminSaveSettings({
-        storeName: settings.storeName || 'MOD HUB',
+        storeName: 'ModFlix',
         telegramUrl: tgUrl,
         telegramLabel: tgLabel,
         supportEmail,
@@ -872,6 +874,7 @@ export function AdminPanel({
           [
             ['apps', `Manage apps (${apps.length})`, null],
             ['upload', editingId ? 'Edit app' : 'Add App', Plus],
+            ['movies', 'Movies (CinePulse)', Film],
             ['requests', `Requests (${pendingCount} pending)`, null],
             ['reports', `Reports (${openReportsCount} open)`, Flag],
             ['settings', 'Settings', Settings],
@@ -1613,7 +1616,7 @@ export function AdminPanel({
               id="set-tg-label"
               value={tgLabel}
               onChange={(e) => setTgLabel(e.target.value)}
-              placeholder="Join MOD HUB on Telegram"
+              placeholder="Join ModFlix on Telegram"
               className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
             />
           </div>
@@ -1709,6 +1712,15 @@ export function AdminPanel({
             {savingSettings ? 'Saving...' : 'Save settings'}
           </button>
         </form>
+      )}
+
+      {/* TAB 6: MOVIES & TRAILERS (CinePulse removable module) */}
+      {tab === 'movies' && (
+        <AdminMoviesSection
+          user={user}
+          onFeedback={(msg) => setFeedback(msg)}
+          onError={(msg) => setErrorMsg(msg)}
+        />
       )}
     </div>
   );

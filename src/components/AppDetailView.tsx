@@ -89,7 +89,7 @@ export function AppDetailView({
   const mirrorHref = safeExternalHref(app.mirrorDownloadUrl);
   const statusBadge = getAppStatusBadge(app);
   const shareUrl = buildAppShareUrl(app);
-  const shareText = `Check out ${app.name} v${app.version} on MOD HUB`;
+  const shareText = `Check out ${app.name} v${app.version} on ModFlix`;
   const whatsappShareHref = buildWhatsAppShareUrl(shareText, shareUrl);
   const telegramShareHref = buildTelegramShareUrl(shareText, shareUrl);
 

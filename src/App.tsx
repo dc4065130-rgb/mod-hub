@@ -4,6 +4,7 @@ import {
   Bell,
   Bookmark,
   Compass,
+  Film,
   LayoutGrid,
   MessageSquarePlus,
   RefreshCw,
@@ -47,6 +48,7 @@ import {AppDetailView} from './components/AppDetailView.tsx';
 import {HomeView} from './components/HomeView.tsx';
 import {LegalView} from './components/LegalView.tsx';
 import {LibraryView} from './components/LibraryView.tsx';
+import {MoviesView} from './components/MoviesView.tsx';
 import {RequestsView} from './components/RequestsView.tsx';
 import {SkeletonCatalog} from './components/SkeletonCatalog.tsx';
 import {TelegramPopupModal} from './components/TelegramPopupModal.tsx';
@@ -54,6 +56,7 @@ import {UpdatesView} from './components/UpdatesView.tsx';
 
 type ViewKey =
   | 'home'
+  | 'movies'
   | 'categories'
   | 'updates'
   | 'requests'
@@ -70,7 +73,7 @@ const EMPTY_STATS: StoreStats = {
 };
 
 function readableErrorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : 'Unable to reach MOD HUB database.';
+  const raw = err instanceof Error ? err.message : 'Unable to reach ModFlix database.';
   try {
     const parsed = JSON.parse(raw) as {error?: string};
     if (parsed?.error) return parsed.error;
@@ -229,7 +232,7 @@ export default function App() {
   const handleShareApp = useCallback(
     async (app: ModApp) => {
       const url = buildAppShareUrl(app);
-      const text = `Check out ${app.name} v${app.version} on MOD HUB`;
+      const text = `Check out ${app.name} v${app.version} on ModFlix`;
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         try {
           await navigator.share({title: app.name, text, url});
@@ -312,6 +315,7 @@ export default function App() {
 
   const navItems: Array<{key: ViewKey; label: string}> = [
     {key: 'home', label: 'Discover'},
+    {key: 'movies', label: 'Movies'},
     {key: 'categories', label: 'Categories'},
     {key: 'updates', label: 'Updates'},
     {key: 'requests', label: 'Requests'},
@@ -376,9 +380,14 @@ export default function App() {
           <button
             type="button"
             onClick={() => navigate('home')}
-            className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
           >
-            MOD HUB
+            <img
+              src="/modflix-logo.jpg"
+              alt="ModFlix logo"
+              className="h-8 w-8 rounded-lg object-cover border border-white/[0.12] shrink-0"
+            />
+            <span>ModFlix</span>
           </button>
 
           <nav
@@ -479,6 +488,11 @@ export default function App() {
             onToggleFavorite={handleToggleFavorite}
             onShare={(app) => void handleShareApp(app)}
             onNavigate={(next) => navigate(next)}
+          />
+        ) : view === 'movies' ? (
+          <MoviesView
+            onOpenAdmin={() => navigate('admin')}
+            onToast={showToast}
           />
         ) : view === 'categories' ? (
           <div className="space-y-10 animate-enter">
@@ -643,8 +657,13 @@ export default function App() {
       <footer className="border-t border-white/[0.06] bg-[#0B0B11] pb-20 lg:pb-0">
         <div className="mx-auto max-w-7xl px-5 sm:px-8 py-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1.5 max-w-lg">
-            <div className="font-display text-base font-bold text-white">
-              MOD HUB
+            <div className="inline-flex items-center gap-2.5 font-display text-base font-bold text-white">
+              <img
+                src="/modflix-logo.jpg"
+                alt="ModFlix logo"
+                className="h-7 w-7 rounded-lg object-cover border border-white/[0.1]"
+              />
+              <span>ModFlix</span>
             </div>
             <p className="text-xs leading-relaxed text-zinc-500">
               {settings.announcementText ||
@@ -684,11 +703,12 @@ export default function App() {
       {/* Mobile Fixed Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-14 border-t border-white/[0.08] bg-[#09090D]/95 backdrop-blur-md grid grid-cols-5"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-14 border-t border-white/[0.08] bg-[#09090D]/95 backdrop-blur-md grid grid-cols-6"
       >
         {(
           [
             ['home', 'Home', Compass],
+            ['movies', 'Movies', Film],
             ['categories', 'Browse', LayoutGrid],
             ['updates', 'Updates', Bell],
             ['requests', 'Request', MessageSquarePlus],
