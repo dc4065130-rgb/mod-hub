@@ -204,6 +204,111 @@ async function startServer() {
     res.json({ok: true});
   });
 
+  // SSRF-safe streaming helper for Google Drive APK links: strictly accepts only
+  // an alphanumeric Drive file ID and forces Android .apk headers so mobile
+  // Download Manager never saves the package as an uninstallable .bin file.
+  const ALLOWED_DRIVE_HOSTS = new Set([
+    'drive.google.com',
+    'drive.usercontent.google.com',
+    'docs.google.com',
+  ]);
+  const isAllowedDriveHost = (hostname: string) =>
+    ALLOWED_DRIVE_HOSTS.has(hostname) ||
+    hostname.endsWith('.googleusercontent.com');
+
+  app.get('/api/apk-proxy', async (req, res) => {
+    const fileId = String(req.query.id || '').trim();
+    if (!/^[a-zA-Z0-9_-]{10,80}$/.test(fileId)) {
+      res.status(400).json({error: 'Invalid download identifier.'});
+      return;
+    }
+
+    const rawName = String(req.query.name || 'ModFlix_App.apk').trim();
+    const baseName = sanitizeDownloadFilename(rawName).replace(/\.[a-z0-9]+$/i, '');
+    const downloadName = `${baseName || 'ModFlix_App'}.apk`;
+    const initialUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`;
+    const viewFallback = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view`;
+
+    const controller = new AbortController();
+    const onClose = () => {
+      if (!res.writableEnded) controller.abort();
+    };
+    req.on('close', onClose);
+
+    try {
+      const fetchAllowed = async (startUrl: string): Promise<globalThis.Response> => {
+        let currentUrl = startUrl;
+        for (let hop = 0; hop < 5; hop += 1) {
+          const parsed = new URL(currentUrl);
+          if (parsed.protocol !== 'https:' || !isAllowedDriveHost(parsed.hostname)) {
+            throw new Error('Blocked non-Drive redirect.');
+          }
+          const resp = await fetch(parsed.toString(), {
+            redirect: 'manual',
+            signal: controller.signal,
+            headers: {
+              'User-Agent':
+                'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+            },
+          });
+          if (resp.status >= 300 && resp.status < 400) {
+            const loc = resp.headers.get('location');
+            if (!loc) throw new Error('Redirect without location.');
+            currentUrl = new URL(loc, parsed).toString();
+            continue;
+          }
+          return resp;
+        }
+        throw new Error('Too many redirects.');
+      };
+
+      let upstream = await fetchAllowed(initialUrl);
+      let ct = (upstream.headers.get('content-type') || '').toLowerCase();
+
+      if (ct.includes('text/html')) {
+        const html = await upstream.text();
+        const uuidMatch = html.match(/name="uuid"\s+value="([a-zA-Z0-9_-]{8,128})"/);
+        if (uuidMatch?.[1]) {
+          const confirmedUrl = `${initialUrl}&uuid=${encodeURIComponent(uuidMatch[1])}`;
+          upstream = await fetchAllowed(confirmedUrl);
+          ct = (upstream.headers.get('content-type') || '').toLowerCase();
+        }
+      }
+
+      if (!upstream.ok || ct.includes('text/html') || !upstream.body) {
+        req.off('close', onClose);
+        res.redirect(302, viewFallback);
+        return;
+      }
+
+      res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+      res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'no-store');
+      const len = upstream.headers.get('content-length');
+      if (len && /^\d+$/.test(len)) {
+        res.setHeader('Content-Length', len);
+      }
+
+      const {Readable} = await import('stream');
+      const nodeStream = Readable.fromWeb(
+        upstream.body as unknown as import('stream/web').ReadableStream,
+      );
+      nodeStream.on('error', () => {
+        if (!res.headersSent) res.status(502).end();
+        else res.end();
+      });
+      nodeStream.pipe(res);
+    } catch {
+      req.off('close', onClose);
+      if (!res.headersSent) {
+        res.redirect(302, viewFallback);
+      } else {
+        res.end();
+      }
+    }
+  });
+
   app.get('/api/bootstrap', async (_req, res) => {
     const db = await loadDatabase();
     res.json({

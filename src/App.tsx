@@ -263,12 +263,22 @@ export default function App() {
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
 
+  const lastDownloadRef = useRef<Record<string, number>>({});
+
   const handleDownloadApp = (app: ModApp, useMirror = false) => {
+    const key = `${app.id}:${useMirror ? 'mirror' : 'main'}`;
+    const now = Date.now();
+    if (now - (lastDownloadRef.current[key] || 0) < 4500) {
+      showToast('Download already started — check your notification bar');
+      return;
+    }
+    lastDownloadRef.current[key] = now;
+
     const targetUrl =
       useMirror && app.mirrorDownloadUrl
         ? app.mirrorDownloadUrl
         : app.apkDownloadUrl;
-    triggerApkDownload(app.id, app.apkFileName, targetUrl);
+    triggerApkDownload(app.id, app.apkFileName || app.name, targetUrl);
     const updatedHistory = appendDownloadHistory(app);
     setHistory(updatedHistory);
     setApps((prev) =>
@@ -279,7 +289,7 @@ export default function App() {
     showToast(
       useMirror
         ? `Opening backup link for ${app.name} v${app.version}`
-        : `Downloading ${app.name} v${app.version}`,
+        : `Downloading ${app.name} v${app.version} (.apk)`,
     );
   };
 

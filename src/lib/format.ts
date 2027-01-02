@@ -47,22 +47,44 @@ export function safeExternalHref(raw: string | undefined): string | null {
   }
 }
 
-export function normalizeDirectDownloadUrl(raw: string | undefined): string | null {
+export function extractGoogleDriveFileId(raw: string | undefined): string | null {
   const safe = safeExternalHref(raw);
   if (!safe) return null;
   try {
     const parsed = new URL(safe);
-    if (parsed.hostname === 'drive.google.com') {
-      const fileMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (
+      parsed.hostname === 'drive.google.com' ||
+      parsed.hostname === 'drive.usercontent.google.com'
+    ) {
+      const fileMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]{10,80})/);
       const id = fileMatch?.[1] || parsed.searchParams.get('id');
-      if (id) {
-        return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+      if (id && /^[a-zA-Z0-9_-]{10,80}$/.test(id)) {
+        return id;
       }
     }
   } catch {
-    // return original safe URL below
+    return null;
+  }
+  return null;
+}
+
+export function normalizeDirectDownloadUrl(raw: string | undefined): string | null {
+  const safe = safeExternalHref(raw);
+  if (!safe) return null;
+  const id = extractGoogleDriveFileId(safe);
+  if (id) {
+    return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
   }
   return safe;
+}
+
+export function ensureApkFilename(raw: string | undefined, fallbackId = 'app'): string {
+  const cleaned = (raw || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  const base = cleaned.replace(/\.[a-z0-9]+$/i, '') || `ModFlix_${fallbackId}`;
+  return `${base.slice(0, 80)}.apk`;
 }
 
 export function triggerApkDownload(
@@ -70,17 +92,24 @@ export function triggerApkDownload(
   suggestedName?: string,
   externalUrl?: string,
 ): void {
+  const apkName = ensureApkFilename(suggestedName, appId);
+  const driveId = extractGoogleDriveFileId(externalUrl);
   const safeUrl = normalizeDirectDownloadUrl(externalUrl);
   const link = document.createElement('a');
-  if (safeUrl) {
+  if (driveId) {
+    // Same-origin streaming endpoint forces .apk MIME & filename so Android
+    // Download Manager never saves the package as an uninstallable .bin file.
+    link.href = `/api/apk-proxy?id=${encodeURIComponent(driveId)}&name=${encodeURIComponent(apkName)}`;
+    link.download = apkName;
+    link.rel = 'noopener';
+  } else if (safeUrl) {
     link.href = safeUrl;
+    link.download = apkName;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
   } else {
     link.href = `/api/apps/${encodeURIComponent(appId)}/download`;
-    if (suggestedName) {
-      link.download = suggestedName;
-    }
+    link.download = apkName;
     link.rel = 'noopener';
   }
   document.body.appendChild(link);

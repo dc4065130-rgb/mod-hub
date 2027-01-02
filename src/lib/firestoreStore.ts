@@ -53,9 +53,9 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   sponsorBannerImageUrl: '',
   sponsorBannerButtonLabel: 'Check Offer',
   sponsorBannerUrl: '',
-  showAdBanner: false,
-  adBannerKey: '',
-  adBannerScriptUrl: '',
+  showAdBanner: true,
+  adBannerKey: 'e58c489ff8b4abe9bb755a682918c420',
+  adBannerScriptUrl: 'https://bauval.org/22/e58c489ff8b4abe9bb755a682918c420',
   adBannerSize: '320x50',
 };
 
@@ -286,10 +286,21 @@ export async function fetchStoreBootstrap(): Promise<BootstrapPayload> {
         ),
         sponsorBannerUrl: String(d.sponsorBannerUrl || ''),
         showAdBanner:
-          typeof d.showAdBanner === 'boolean' ? d.showAdBanner : false,
-        adBannerKey: String(d.adBannerKey || ''),
-        adBannerScriptUrl: String(d.adBannerScriptUrl || ''),
-        adBannerSize: d.adBannerSize === '300x250' ? '300x250' : '320x50',
+          typeof d.showAdBanner === 'boolean'
+            ? d.showAdBanner
+            : DEFAULT_STORE_SETTINGS.showAdBanner,
+        adBannerKey: String(
+          d.adBannerKey ?? DEFAULT_STORE_SETTINGS.adBannerKey ?? '',
+        ),
+        adBannerScriptUrl: String(
+          d.adBannerScriptUrl ?? DEFAULT_STORE_SETTINGS.adBannerScriptUrl ?? '',
+        ),
+        adBannerSize:
+          d.adBannerSize === '300x250'
+            ? '300x250'
+            : d.adBannerSize === '320x50'
+              ? '320x50'
+              : DEFAULT_STORE_SETTINGS.adBannerSize || '320x50',
       };
     }
   } catch (err) {

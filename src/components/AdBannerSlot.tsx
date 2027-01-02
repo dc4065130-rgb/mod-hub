@@ -40,7 +40,7 @@ function buildSafeAdSrcDoc(
         'params': {}
       };
     </script>
-    <script src="${scriptUrl}"></script>
+    <script data-cfasync="false" src="${scriptUrl}"></script>
   </body>
 </html>`;
 }

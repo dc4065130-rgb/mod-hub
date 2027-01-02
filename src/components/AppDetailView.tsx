@@ -628,6 +628,9 @@ export function AppDetailView({
                   <li>
                     <span className="text-violet-300 font-semibold">3.</span> If Android asks, allow <span className="text-zinc-200">Install unknown apps</span> once for your browser, then tap <span className="text-zinc-200">Install</span>.
                   </li>
+                  <li>
+                    <span className="text-amber-300 font-semibold">Tip:</span> If an older file saved as <span className="font-mono text-zinc-300">.bin</span>, rename <span className="font-mono text-zinc-300">.bin</span> → <span className="font-mono text-zinc-300">.apk</span> in File Manager and tap to install.
+                  </li>
                 </ol>
               )}
             </div>
