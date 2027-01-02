@@ -37,6 +37,14 @@ service cloud.firestore {
 
     function isValidCategory(cat) {
       return cat in [
+        'Trending Drama Apps',
+        'OTT MODS',
+        'Video Editors',
+        'Photo Editors',
+        'Music Mods',
+        'VPN & Tools',
+        'Education',
+        // Legacy categories retained solely so existing documents remain valid on download increments
         'Games MOD APK',
         'Social Media Apps',
         'Entertainment Apps',

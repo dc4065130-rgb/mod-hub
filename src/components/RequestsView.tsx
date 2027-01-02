@@ -27,7 +27,7 @@ const STATUS_META: Record<
   {label: string; textClass: string}
 > = {
   pending: {label: 'Pending review', textClass: 'text-amber-300'},
-  approved: {label: 'Approved', textClass: 'text-violet-300'},
+  approved: {label: 'Approved', textClass: 'text-sky-300'},
   completed: {label: 'Completed', textClass: 'text-emerald-300'},
   rejected: {label: 'Declined', textClass: 'text-rose-300'},
 };
@@ -42,7 +42,7 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
   const [voteNotice, setVoteNotice] = useState('');
 
   const [appName, setAppName] = useState('');
-  const [category, setCategory] = useState<AppCategory>('Games MOD APK');
+  const [category, setCategory] = useState<AppCategory>('Trending Drama Apps');
   const [requestedVersion, setRequestedVersion] = useState('');
   const [details, setDetails] = useState('');
   const [contactHandle, setContactHandle] = useState('');
@@ -214,16 +214,16 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-5 rounded-2xl bg-[#13131C] border border-white/[0.07] p-6 space-y-4"
+          className="lg:col-span-5 rounded-2xl bg-[#111828] border border-white/[0.07] p-6 space-y-4"
         >
           <h2 className="text-lg font-semibold text-white">Submit a request</h2>
 
           {!authReady ? (
-            <div className="rounded-xl bg-[#0D0D14] p-4 text-xs text-zinc-400">
+            <div className="rounded-xl bg-[#0A0E17] p-4 text-xs text-zinc-400">
               Checking sign-in status...
             </div>
           ) : !user ? (
-            <div className="rounded-xl bg-[#0D0D14] border border-white/[0.08] p-4 space-y-3">
+            <div className="rounded-xl bg-[#0A0E17] border border-white/[0.08] p-4 space-y-3">
               <p className="text-xs leading-relaxed text-zinc-400">
                 Sign in with Google to submit a new request and protect the queue from spam. Browsing the queue is always public.
               </p>
@@ -231,7 +231,7 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
                 type="button"
                 disabled={signingIn}
                 onClick={() => void handleGoogleSignIn()}
-                className="flex w-full min-h-[42px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-60 cursor-pointer"
+                className="flex w-full min-h-[42px] items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-[#0A0E17] hover:bg-amber-300 disabled:opacity-60 cursor-pointer"
               >
                 <LogIn className="h-3.5 w-3.5" />
                 {signingIn ? 'Signing in...' : 'Sign in with Google'}
@@ -251,7 +251,7 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
                   value={appName}
                   onChange={(e) => setAppName(e.target.value)}
                   placeholder="e.g., PixelCanvas OSS"
-                  className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+                  className="w-full rounded-xl bg-[#0A0E17] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-amber-400 focus:outline-none"
                 />
               </div>
 
@@ -264,7 +264,7 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
                     id="req-cat"
                     value={category}
                     onChange={(e) => setCategory(e.target.value as AppCategory)}
-                    className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+                    className="w-full rounded-xl bg-[#0A0E17] px-3.5 py-2.5 text-sm text-white border border-white/[0.1] focus:border-amber-400 focus:outline-none"
                   >
                     {APP_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -283,7 +283,7 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
                     value={requestedVersion}
                     onChange={(e) => setRequestedVersion(e.target.value)}
                     placeholder="e.g., 2.4.0 or Latest"
-                    className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+                    className="w-full rounded-xl bg-[#0A0E17] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-amber-400 focus:outline-none"
                   />
                 </div>
               </div>
@@ -301,7 +301,7 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
                   value={details}
                   onChange={(e) => setDetails(e.target.value)}
                   placeholder="Describe the open-source license, link to source repository, or features you are looking for..."
-                  className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none resize-none"
+                  className="w-full rounded-xl bg-[#0A0E17] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-amber-400 focus:outline-none resize-none"
                 />
               </div>
 
@@ -315,14 +315,14 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
                   value={contactHandle}
                   onChange={(e) => setContactHandle(e.target.value)}
                   placeholder="@username"
-                  className="w-full rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+                  className="w-full rounded-xl bg-[#0A0E17] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 border border-white/[0.1] focus:border-amber-400 focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-60 transition-colors cursor-pointer"
+                className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-[#0A0E17] hover:bg-amber-300 disabled:opacity-60 transition-colors cursor-pointer"
               >
                 <Send className="h-4 w-4" />
                 {submitting ? 'Submitting...' : 'Submit request'}
@@ -351,7 +351,7 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
               aria-label="Sort requests"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'votes' | 'newest')}
-              className="min-h-[36px] rounded-xl bg-[#13131C] px-3 py-1.5 text-xs font-medium text-zinc-200 border border-white/[0.08] focus:border-violet-500 focus:outline-none cursor-pointer"
+              className="min-h-[36px] rounded-xl bg-[#111828] px-3 py-1.5 text-xs font-medium text-zinc-200 border border-white/[0.08] focus:border-amber-400 focus:outline-none cursor-pointer"
             >
               <option value="votes">Most Voted</option>
               <option value="newest">Newest</option>
@@ -359,7 +359,7 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
           </div>
 
           {voteNotice && (
-            <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 px-3.5 py-2 text-xs text-amber-200">
+            <div className="rounded-xl bg-amber-400/10 border border-amber-400/25 px-3.5 py-2 text-xs text-amber-200">
               {voteNotice}
             </div>
           )}
@@ -369,12 +369,12 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className="h-28 rounded-2xl bg-[#13131C] border border-white/[0.06] skeleton-shimmer"
+                  className="h-28 rounded-2xl bg-[#111828] border border-white/[0.06] skeleton-shimmer"
                 />
               ))}
             </div>
           ) : error ? (
-            <div className="rounded-2xl bg-[#13131C] border border-rose-500/30 p-6 text-sm text-rose-200">
+            <div className="rounded-2xl bg-[#111828] border border-rose-500/30 p-6 text-sm text-rose-200">
               {error}
             </div>
           ) : sortedRequests.length > 0 ? (
@@ -392,7 +392,7 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
                 return (
                   <article
                     key={req.id}
-                    className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-5 space-y-3"
+                    className="rounded-2xl bg-[#111828] border border-white/[0.07] p-5 space-y-3"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -421,8 +421,8 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
                         aria-label={`Upvote ${req.appName}`}
                         className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 disabled:opacity-60 cursor-pointer ${
                           isUpvoted
-                            ? 'bg-violet-600/25 border-violet-500/50 text-violet-100'
-                            : 'bg-[#0D0D14] border-white/[0.08] text-zinc-300 hover:border-violet-500/35 hover:text-white'
+                            ? 'bg-amber-400/20 border-amber-400/50 text-amber-200'
+                            : 'bg-[#0A0E17] border-white/[0.08] text-zinc-300 hover:border-amber-400/35 hover:text-white'
                         }`}
                       >
                         <ThumbsUp
@@ -433,8 +433,8 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
                       </button>
                     </div>
                     {req.adminNote && (
-                      <div className="rounded-xl bg-[#0D0D14] px-3.5 py-2.5 text-xs text-zinc-300">
-                        <span className="font-medium text-violet-300">Admin note: </span>
+                      <div className="rounded-xl bg-[#0A0E17] px-3.5 py-2.5 text-xs text-zinc-300">
+                        <span className="font-medium text-amber-300">Admin note: </span>
                         {req.adminNote}
                       </div>
                     )}
@@ -443,7 +443,7 @@ export function RequestsView({user, authReady, onSubmitted}: RequestsViewProps) 
               })}
             </div>
           ) : (
-            <div className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-10 text-center text-sm text-zinc-400">
+            <div className="rounded-2xl bg-[#111828] border border-white/[0.07] p-10 text-center text-sm text-zinc-400">
               No requests submitted yet. Be the first to suggest an app.
             </div>
           )}

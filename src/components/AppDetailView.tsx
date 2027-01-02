@@ -227,15 +227,15 @@ export function AppDetailView({
             />
             <div className="space-y-2 min-w-0">
               <div className="flex items-center gap-2">
-                <div className="text-xs font-medium text-violet-300">
+                <div className="text-xs font-medium text-amber-300">
                   {app.category}
                 </div>
                 {statusBadge && (
                   <span
-                    className={`text-[10px] font-bold tracking-wider uppercase px-1.5 py-0.5 rounded ${
+                    className={`text-[10px] font-bold tracking-wider uppercase ${
                       statusBadge === 'NEW'
-                        ? 'bg-emerald-500/15 text-emerald-300'
-                        : 'bg-violet-500/20 text-violet-200'
+                        ? 'text-emerald-300'
+                        : 'text-amber-300'
                     }`}
                   >
                     {statusBadge}
@@ -281,13 +281,13 @@ export function AppDetailView({
                     src={shot}
                     alt={`${app.name} screenshot ${idx + 1}`}
                     referrerPolicy="no-referrer"
-                    className="h-64 w-auto rounded-2xl border border-white/[0.08] object-cover shrink-0 bg-[#13131C]"
+                    className="h-64 w-auto rounded-2xl border border-white/[0.08] object-cover shrink-0 bg-[#111828]"
                   />
                 ))}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="rounded-2xl bg-[#13131C] border border-white/[0.07] p-5 flex flex-col justify-between min-h-[168px]">
+                <div className="rounded-2xl bg-[#111828] border border-white/[0.07] p-5 flex flex-col justify-between min-h-[168px]">
                   <div className="text-[11px] font-medium text-zinc-500">
                     Overview
                   </div>
@@ -300,12 +300,12 @@ export function AppDetailView({
                     </div>
                   </div>
                 </div>
-                <div className="rounded-2xl bg-[#13131C] border border-white/[0.07] p-5 flex flex-col justify-between min-h-[168px]">
+                <div className="rounded-2xl bg-[#111828] border border-white/[0.07] p-5 flex flex-col justify-between min-h-[168px]">
                   <div className="text-[11px] font-medium text-zinc-500">
                     Package
                   </div>
                   <div>
-                    <div className="font-mono text-sm text-violet-200 break-all">
+                    <div className="font-mono text-sm text-amber-200 break-all">
                       {app.packageName}
                     </div>
                     <div className="mt-2 text-xs text-zinc-400">
@@ -313,7 +313,7 @@ export function AppDetailView({
                     </div>
                   </div>
                 </div>
-                <div className="rounded-2xl bg-[#13131C] border border-white/[0.07] p-5 flex flex-col justify-between min-h-[168px]">
+                <div className="rounded-2xl bg-[#111828] border border-white/[0.07] p-5 flex flex-col justify-between min-h-[168px]">
                   <div className="text-[11px] font-medium text-zinc-500">
                     Latest build
                   </div>
@@ -347,7 +347,7 @@ export function AppDetailView({
                   key={idx}
                   className="flex items-start gap-3 py-3.5 text-sm text-zinc-200"
                 >
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-400" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
                   <span>{feature}</span>
                 </li>
               ))}
@@ -355,7 +355,7 @@ export function AppDetailView({
           </section>
 
           {/* Interactive Star Rating */}
-          <section className="rounded-2xl bg-[#13131C] border border-white/[0.07] p-6 space-y-3">
+          <section className="rounded-2xl bg-[#111828] border border-white/[0.07] p-6 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-white">
@@ -409,7 +409,7 @@ export function AppDetailView({
               {app.versionHistory.map((entry, idx) => (
                 <div
                   key={`${entry.version}-${idx}`}
-                  className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-5"
+                  className="rounded-2xl bg-[#111828] border border-white/[0.07] p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-sm font-semibold tabular-nums text-white">
@@ -431,11 +431,11 @@ export function AppDetailView({
 
         {/* Sticky Download Module */}
         <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-5">
-          <div className="rounded-2xl bg-[#13131C] border border-white/[0.08] p-6 space-y-5">
+          <div className="rounded-2xl bg-[#111828] border border-amber-400/20 p-6 space-y-5">
             <button
               type="button"
               onClick={handleDownloadClick}
-              className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-500 active:scale-[0.98] transition-all cursor-pointer"
+              className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-[#0A0E17] hover:bg-amber-300 active:scale-[0.98] transition-all cursor-pointer shadow-lg shadow-amber-400/15"
             >
               {downloading ? (
                 <>
@@ -454,7 +454,7 @@ export function AppDetailView({
               <button
                 type="button"
                 onClick={() => onDownload(app, true)}
-                className="flex w-full min-h-[42px] items-center justify-center gap-2 rounded-xl border border-violet-500/35 bg-violet-500/10 px-4 py-2.5 text-xs font-semibold text-violet-100 hover:bg-violet-500/20 active:scale-[0.98] transition-all cursor-pointer"
+                className="flex w-full min-h-[42px] items-center justify-center gap-2 rounded-xl border border-amber-400/35 bg-amber-400/10 px-4 py-2.5 text-xs font-semibold text-amber-200 hover:bg-amber-400/20 active:scale-[0.98] transition-all cursor-pointer"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 Backup Download Link (Mirror)
@@ -467,7 +467,7 @@ export function AppDetailView({
                 onClick={() => onToggleFavorite(app.id)}
                 className={`flex min-h-[42px] items-center justify-center gap-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                   isFavorite
-                    ? 'border-violet-500/50 bg-violet-500/15 text-violet-200'
+                    ? 'border-amber-400/50 bg-amber-400/15 text-amber-200'
                     : 'border-white/[0.1] text-zinc-200 hover:bg-white/[0.05]'
                 }`}
               >
@@ -477,9 +477,9 @@ export function AppDetailView({
               <button
                 type="button"
                 onClick={() => onShare(app)}
-                className="flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/[0.1] text-xs font-medium text-zinc-200 hover:border-violet-500/40 hover:bg-violet-500/10 transition-colors cursor-pointer"
+                className="flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/[0.1] text-xs font-medium text-zinc-200 hover:border-amber-400/40 hover:bg-amber-400/10 transition-colors cursor-pointer"
               >
-                <Share2 className="h-3.5 w-3.5 text-violet-300" />
+                <Share2 className="h-3.5 w-3.5 text-amber-300" />
                 Share app
               </button>
             </div>
@@ -490,7 +490,7 @@ export function AppDetailView({
                 href={whatsappShareHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-[36px] items-center justify-center rounded-lg bg-[#0D0D14] border border-white/[0.08] text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/10 transition-colors"
+                className="flex min-h-[36px] items-center justify-center rounded-lg bg-[#0A0E17] border border-white/[0.08] text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/10 transition-colors"
               >
                 WhatsApp
               </a>
@@ -498,14 +498,14 @@ export function AppDetailView({
                 href={telegramShareHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-[36px] items-center justify-center rounded-lg bg-[#0D0D14] border border-white/[0.08] text-[11px] font-medium text-violet-300 hover:bg-violet-500/10 transition-colors"
+                className="flex min-h-[36px] items-center justify-center rounded-lg bg-[#0A0E17] border border-white/[0.08] text-[11px] font-medium text-amber-300 hover:bg-amber-400/10 transition-colors"
               >
                 Telegram
               </a>
               <button
                 type="button"
                 onClick={() => void handleCopyShareLink()}
-                className="flex min-h-[36px] items-center justify-center gap-1 rounded-lg bg-[#0D0D14] border border-white/[0.08] text-[11px] font-medium text-zinc-300 hover:bg-white/[0.06] transition-colors cursor-pointer"
+                className="flex min-h-[36px] items-center justify-center gap-1 rounded-lg bg-[#0A0E17] border border-white/[0.08] text-[11px] font-medium text-zinc-300 hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
                 {copiedLink ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
                 {copiedLink ? 'Copied' : 'Copy'}
@@ -517,7 +517,7 @@ export function AppDetailView({
                 href={telegramHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex w-full min-h-[40px] items-center justify-center gap-2 rounded-xl border border-violet-500/30 bg-violet-500/10 text-xs font-medium text-violet-200 hover:bg-violet-500/20 transition-colors"
+                className="flex w-full min-h-[40px] items-center justify-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 text-xs font-medium text-amber-200 hover:bg-amber-400/20 transition-colors"
               >
                 <Send className="h-3.5 w-3.5" />
                 {settings.telegramLabel || 'Join Telegram'}
@@ -556,7 +556,7 @@ export function AppDetailView({
                 </div>
                 <div className="flex justify-between gap-4 py-2.5">
                   <dt className="text-zinc-400">Released</dt>
-                  <dd className="font-mono tabular-nums text-violet-200">
+                  <dd className="font-mono tabular-nums text-amber-200">
                     {formatShortDate(app.releaseDate || app.createdAt)}
                   </dd>
                 </div>
@@ -581,7 +581,7 @@ export function AppDetailView({
                       <button
                         type="button"
                         onClick={() => void handleCopyHash()}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer"
                       >
                         {copiedHash ? (
                           <>
@@ -604,7 +604,7 @@ export function AppDetailView({
               </dl>
             </div>
 
-            <div className="rounded-xl bg-[#0D0D14] border border-white/[0.06] overflow-hidden">
+            <div className="rounded-xl bg-[#0A0E17] border border-white/[0.06] overflow-hidden">
               <button
                 type="button"
                 onClick={() => setInstallGuideOpen((v) => !v)}
@@ -620,13 +620,13 @@ export function AppDetailView({
               {installGuideOpen && (
                 <ol className="px-3.5 pb-3.5 pt-0.5 space-y-2 text-xs leading-relaxed text-zinc-400 border-t border-white/[0.05]">
                   <li>
-                    <span className="text-violet-300 font-semibold">1.</span> Tap <span className="text-zinc-200">Download APK</span> (if slow or limit reached, tap <span className="text-zinc-200">Backup Download Link</span>).
+                    <span className="text-amber-300 font-semibold">1.</span> Tap <span className="text-zinc-200">Download APK</span> (if slow or limit reached, tap <span className="text-zinc-200">Backup Download Link</span>).
                   </li>
                   <li>
-                    <span className="text-violet-300 font-semibold">2.</span> Open the downloaded <span className="font-mono text-zinc-300">.apk</span> file from your notifications or File Manager.
+                    <span className="text-amber-300 font-semibold">2.</span> Open the downloaded <span className="font-mono text-zinc-300">.apk</span> file from your notifications or File Manager.
                   </li>
                   <li>
-                    <span className="text-violet-300 font-semibold">3.</span> If Android asks, allow <span className="text-zinc-200">Install unknown apps</span> once for your browser, then tap <span className="text-zinc-200">Install</span>.
+                    <span className="text-amber-300 font-semibold">3.</span> If Android asks, allow <span className="text-zinc-200">Install unknown apps</span> once for your browser, then tap <span className="text-zinc-200">Install</span>.
                   </li>
                   <li>
                     <span className="text-amber-300 font-semibold">Tip:</span> If an older file saved as <span className="font-mono text-zinc-300">.bin</span>, rename <span className="font-mono text-zinc-300">.bin</span> → <span className="font-mono text-zinc-300">.apk</span> in File Manager and tap to install.
@@ -635,8 +635,8 @@ export function AppDetailView({
               )}
             </div>
 
-            <div className="rounded-xl bg-[#0D0D14] p-3.5 text-xs leading-relaxed text-zinc-400 flex items-start gap-2.5">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-violet-400 mt-0.5" />
+            <div className="rounded-xl bg-[#0A0E17] p-3.5 text-xs leading-relaxed text-zinc-400 flex items-start gap-2.5">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
               <span>{app.legalNote}</span>
             </div>
 
@@ -669,7 +669,7 @@ export function AppDetailView({
                     value={reportNote}
                     onChange={(e) => setReportNote(e.target.value)}
                     placeholder="e.g., Link expired or wrong version..."
-                    className="w-full rounded-xl bg-[#0D0D14] px-3 py-2 text-xs text-white border border-white/[0.1] focus:border-violet-500 focus:outline-none"
+                    className="w-full rounded-xl bg-[#0A0E17] px-3 py-2 text-xs text-white border border-white/[0.1] focus:border-amber-400 focus:outline-none"
                   />
                   {reportError && (
                     <p className="text-[11px] text-rose-300">{reportError}</p>

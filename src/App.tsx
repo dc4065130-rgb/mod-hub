@@ -5,7 +5,6 @@ import {
   Bookmark,
   Compass,
   Film,
-  LayoutGrid,
   MessageSquarePlus,
   RefreshCw,
   Send,
@@ -45,6 +44,7 @@ import {
 import {AdminPanel} from './components/AdminPanel.tsx';
 import {AppCard} from './components/AppCard.tsx';
 import {AppDetailView} from './components/AppDetailView.tsx';
+import {DownloadSheet} from './components/DownloadSheet.tsx';
 import {HomeView} from './components/HomeView.tsx';
 import {LegalView} from './components/LegalView.tsx';
 import {LibraryView} from './components/LibraryView.tsx';
@@ -125,6 +125,11 @@ export default function App() {
   );
   const [toast, setToast] = useState<string>('');
   const [showTgPopup, setShowTgPopup] = useState(false);
+  const [downloadSheetState, setDownloadSheetState] = useState<{
+    app: ModApp;
+    usedMirror: boolean;
+  } | null>(null);
+  const [justDownloadedId, setJustDownloadedId] = useState<string | null>(null);
   const deepLinkHandledRef = useRef(false);
 
   // Pull-to-refresh gesture state (smooth GPU transform, Android APK friendly)
@@ -269,6 +274,7 @@ export default function App() {
     const key = `${app.id}:${useMirror ? 'mirror' : 'main'}`;
     const now = Date.now();
     if (now - (lastDownloadRef.current[key] || 0) < 4500) {
+      setDownloadSheetState({app, usedMirror: useMirror});
       showToast('Download already started — check your notification bar');
       return;
     }
@@ -279,6 +285,11 @@ export default function App() {
         ? app.mirrorDownloadUrl
         : app.apkDownloadUrl;
     triggerApkDownload(app.id, app.apkFileName || app.name, targetUrl);
+    setDownloadSheetState({app, usedMirror: useMirror});
+    setJustDownloadedId(app.id);
+    window.setTimeout(() => {
+      setJustDownloadedId((curr) => (curr === app.id ? null : curr));
+    }, 4500);
     const updatedHistory = appendDownloadHistory(app);
     setHistory(updatedHistory);
     setApps((prev) =>
@@ -286,11 +297,6 @@ export default function App() {
     );
     setStats((prev) => ({...prev, totalDownloads: prev.totalDownloads + 1}));
     void recordAppDownloadCount(app.id, user);
-    showToast(
-      useMirror
-        ? `Opening backup link for ${app.name} v${app.version}`
-        : `Downloading ${app.name} v${app.version} (.apk)`,
-    );
   };
 
   const handleToggleFavorite = (appId: string) => {
@@ -322,6 +328,9 @@ export default function App() {
     ? apps.find((a) => a.id === activeAppId) || null
     : null;
   const telegramHref = safeExternalHref(settings.telegramUrl);
+  const hasUnreadUpdates = Boolean(
+    updates[0]?.id && updates[0].id !== lastSeenUpdateId,
+  );
 
   const navItems: Array<{key: ViewKey; label: string}> = [
     {key: 'home', label: 'Discover'},
@@ -375,7 +384,7 @@ export default function App() {
 
   return (
     <div
-      className="min-h-screen bg-[#09090D] text-[#F4F3F8] flex flex-col"
+      className="min-h-screen bg-[#0A0E17] text-[#F5F7FA] flex flex-col"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -385,17 +394,18 @@ export default function App() {
       }}
     >
       {/* Strict 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-40 h-16 border-b border-white/[0.06] bg-[#09090D]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-8 px-5 sm:px-8">
+      <header className="sticky top-0 z-40 h-14 lg:h-16 border-b border-white/[0.06] bg-[#0A0E17]/92 backdrop-blur-md">
+        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-8 px-4 sm:px-8">
           <button
             type="button"
             onClick={() => navigate('home')}
-            className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-amber-400 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <img
               src="/modflix-logo.jpg"
               alt="ModFlix logo"
-              className="h-8 w-8 rounded-lg object-cover border border-white/[0.12] shrink-0"
+              referrerPolicy="no-referrer"
+              className="h-8 w-8 rounded-lg object-cover ring-1 ring-amber-400/35 shrink-0"
             />
             <span>ModFlix</span>
           </button>
@@ -413,12 +423,12 @@ export default function App() {
                   type="button"
                   onClick={() => navigate(item.key)}
                   className={`relative py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active ? 'text-white' : 'hover:text-zinc-100'
+                    active ? 'text-amber-300' : 'hover:text-zinc-100'
                   }`}
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute inset-x-0 -bottom-[21px] h-[2px] bg-violet-500" />
+                    <span className="absolute inset-x-0 -bottom-[21px] h-[2px] bg-amber-400" />
                   )}
                 </button>
               );
@@ -429,10 +439,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigate('admin')}
-              className={`min-h-[38px] rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[38px] rounded-xl px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 view === 'admin'
-                  ? 'bg-violet-500 text-white'
-                  : 'bg-violet-600 text-white hover:bg-violet-500'
+                  ? 'bg-amber-300 text-[#0A0E17]'
+                  : 'bg-amber-400 text-[#0A0E17] hover:bg-amber-300'
               }`}
             >
               Admin Panel
@@ -445,12 +455,12 @@ export default function App() {
       {(pullDist > 0 || refreshing) && (
         <div
           aria-live="polite"
-          className="fixed top-16 inset-x-0 z-30 flex justify-center pointer-events-none"
+          className="fixed top-14 lg:top-16 inset-x-0 z-30 flex justify-center pointer-events-none"
           style={{transform: `translateY(${Math.min(pullDist, 56) - 36}px)`}}
         >
-          <div className="inline-flex items-center gap-2 rounded-full bg-[#191926] border border-violet-500/35 px-3.5 py-1.5 text-[11px] font-medium text-violet-200 shadow-lg">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[#161F33] border border-amber-400/35 px-3.5 py-1.5 text-[11px] font-medium text-amber-200 shadow-lg">
             <RefreshCw
-              className={`h-3.5 w-3.5 text-violet-300 ${refreshing ? 'animate-spin' : ''}`}
+              className={`h-3.5 w-3.5 text-amber-300 ${refreshing ? 'animate-spin' : ''}`}
               style={!refreshing ? {transform: `rotate(${pullDist * 4}deg)`} : undefined}
             />
             <span>
@@ -465,11 +475,11 @@ export default function App() {
       )}
 
       {/* Main Content Container */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-5 sm:px-8 pt-8 pb-28 lg:pb-16">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-8 pt-5 lg:pt-8 pb-24 lg:pb-16">
         {loading ? (
           <SkeletonCatalog />
         ) : loadError ? (
-          <div className="rounded-2xl bg-[#13131C] border border-rose-500/30 p-8 text-center space-y-3">
+          <div className="rounded-2xl bg-[#111828] border border-rose-500/30 p-8 text-center space-y-3">
             <p className="text-base font-medium text-white">
               Could not load catalog
             </p>
@@ -477,7 +487,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => void refreshStore()}
-              className="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 cursor-pointer"
+              className="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-[#0A0E17] hover:bg-amber-300 cursor-pointer"
             >
               Retry
             </button>
@@ -489,6 +499,8 @@ export default function App() {
             settings={settings}
             stats={stats}
             favorites={favorites}
+            hasUnreadUpdates={hasUnreadUpdates}
+            justDownloadedId={justDownloadedId}
             selectedCategory={selectedCategory}
             searchQuery={searchQuery}
             onSelectCategory={setSelectedCategory}
@@ -529,8 +541,8 @@ export default function App() {
                     }
                     className={`rounded-2xl p-6 text-left border transition-all cursor-pointer ${
                       isActive
-                        ? 'bg-violet-600/15 border-violet-500/60'
-                        : 'bg-[#13131C] border-white/[0.06] hover:border-white/[0.16]'
+                        ? 'bg-amber-400/12 border-amber-400/55'
+                        : 'bg-[#111828] border-white/[0.07] hover:border-amber-400/35'
                     }`}
                   >
                     <div className="text-base font-semibold text-white">
@@ -556,7 +568,7 @@ export default function App() {
                     onChange={(e) =>
                       setBrowseSort(e.target.value as 'latest' | 'popular' | 'updated' | 'az')
                     }
-                    className="min-h-[36px] rounded-xl bg-[#13131C] px-3 py-1.5 text-xs font-medium text-zinc-200 border border-white/[0.08] focus:border-violet-500 focus:outline-none cursor-pointer"
+                    className="min-h-[36px] rounded-xl bg-[#111828] px-3 py-1.5 text-xs font-medium text-zinc-200 border border-white/[0.08] focus:border-amber-400 focus:outline-none cursor-pointer"
                   >
                     <option value="latest">Latest</option>
                     <option value="popular">Most Downloaded</option>
@@ -567,7 +579,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setSelectedCategory('All')}
-                      className="text-xs font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
+                      className="text-xs font-medium text-amber-300 hover:text-amber-200 cursor-pointer"
                     >
                       Show all
                     </button>
@@ -665,14 +677,15 @@ export default function App() {
       </main>
 
       {/* Clean Editorial Footer */}
-      <footer className="border-t border-white/[0.06] bg-[#0B0B11] pb-20 lg:pb-0">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 py-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <footer className="border-t border-white/[0.06] bg-[#080C14] pb-20 lg:pb-0">
+        <div className="mx-auto max-w-7xl px-4 sm:px-8 py-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1.5 max-w-lg">
-            <div className="inline-flex items-center gap-2.5 font-display text-base font-bold text-white">
+            <div className="inline-flex items-center gap-2.5 font-display text-base font-bold text-amber-400">
               <img
                 src="/modflix-logo.jpg"
                 alt="ModFlix logo"
-                className="h-7 w-7 rounded-lg object-cover border border-white/[0.1]"
+                referrerPolicy="no-referrer"
+                className="h-7 w-7 rounded-lg object-cover ring-1 ring-amber-400/30"
               />
               <span>ModFlix</span>
             </div>
@@ -701,7 +714,7 @@ export default function App() {
                 href={telegramHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-violet-300 hover:text-violet-200 transition-colors"
+                className="inline-flex items-center gap-1.5 text-amber-300 hover:text-amber-200 transition-colors"
               >
                 <Send className="h-3.5 w-3.5" />
                 Telegram
@@ -711,16 +724,15 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Mobile Fixed Bottom Navigation Bar */}
+      {/* Mobile Fixed Bottom Navigation Bar (5 clean thumb-friendly tabs) */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-14 border-t border-white/[0.08] bg-[#09090D]/95 backdrop-blur-md grid grid-cols-6"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-[60px] border-t border-white/[0.08] bg-[#0A0E17]/95 backdrop-blur-md grid grid-cols-5"
       >
         {(
           [
             ['home', 'Home', Compass],
             ['movies', 'Movies', Film],
-            ['categories', 'Browse', LayoutGrid],
             ['updates', 'Updates', Bell],
             ['requests', 'Request', MessageSquarePlus],
             ['library', 'Library', Bookmark],
@@ -732,16 +744,42 @@ export default function App() {
               key={key}
               type="button"
               onClick={() => navigate(key)}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
-                active ? 'text-violet-400' : 'text-zinc-500 hover:text-zinc-200'
+              className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors cursor-pointer ${
+                active ? 'text-amber-400' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              <Icon className="h-4 w-4" />
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 inset-x-5 h-[2px] rounded-b-full bg-amber-400"
+                />
+              )}
+              <div className="relative">
+                <Icon className="h-[19px] w-[19px]" />
+                {key === 'updates' && hasUnreadUpdates && (
+                  <span
+                    aria-label="Unread updates"
+                    className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-amber-400"
+                  />
+                )}
+              </div>
               <span>{label}</span>
             </button>
           );
         })}
       </nav>
+
+      {/* One-tap Easy Download Confirmation & Recovery Sheet */}
+      {downloadSheetState && (
+        <DownloadSheet
+          app={downloadSheetState.app}
+          usedMirror={downloadSheetState.usedMirror}
+          onRetry={handleDownloadApp}
+          onShare={(app) => void handleShareApp(app)}
+          onClose={() => setDownloadSheetState(null)}
+          onToast={showToast}
+        />
+      )}
 
       {/* Feature #3: Dismissible Telegram Join Popup */}
       {showTgPopup && (
@@ -756,7 +794,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-18 lg:bottom-6 right-5 z-50 rounded-xl bg-[#191926] border border-violet-500/40 px-4 py-2.5 text-xs font-medium text-white shadow-xl shadow-black/50 animate-enter"
+          className="fixed bottom-20 lg:bottom-6 right-4 sm:right-5 z-50 rounded-xl bg-[#161F33] border border-amber-400/40 px-4 py-2.5 text-xs font-medium text-white shadow-xl shadow-black/50 animate-enter"
         >
           {toast}
         </div>

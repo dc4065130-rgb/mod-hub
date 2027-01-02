@@ -49,12 +49,13 @@
         "category": {
           "type": "string",
           "enum": [
-            "Games MOD APK",
-            "Social Media Apps",
-            "Entertainment Apps",
-            "Premium Apps",
-            "Tools & Utilities",
-            "New MOD APK"
+            "Trending Drama Apps",
+            "OTT MODS",
+            "Video Editors",
+            "Photo Editors",
+            "Music Mods",
+            "VPN & Tools",
+            "Education"
           ]
         },
         "version": { "type": "string", "minLength": 1, "maxLength": 32 },
@@ -126,12 +127,13 @@
         "category": {
           "type": "string",
           "enum": [
-            "Games MOD APK",
-            "Social Media Apps",
-            "Entertainment Apps",
-            "Premium Apps",
-            "Tools & Utilities",
-            "New MOD APK"
+            "Trending Drama Apps",
+            "OTT MODS",
+            "Video Editors",
+            "Photo Editors",
+            "Music Mods",
+            "VPN & Tools",
+            "Education"
           ]
         },
         "version": { "type": "string", "minLength": 1, "maxLength": 32 },
@@ -164,12 +166,13 @@
         "category": {
           "type": "string",
           "enum": [
-            "Games MOD APK",
-            "Social Media Apps",
-            "Entertainment Apps",
-            "Premium Apps",
-            "Tools & Utilities",
-            "New MOD APK"
+            "Trending Drama Apps",
+            "OTT MODS",
+            "Video Editors",
+            "Photo Editors",
+            "Music Mods",
+            "VPN & Tools",
+            "Education"
           ]
         },
         "requestedVersion": { "type": "string", "minLength": 1, "maxLength": 40 },

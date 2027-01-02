@@ -55,7 +55,7 @@ export function LegalView({settings}: LegalViewProps) {
         </h2>
         <p className="text-[15px] leading-relaxed text-zinc-300">
           If you are a developer or rights holder and believe a listed build requires modification or removal, please contact the store maintainer at{' '}
-          <span className="font-mono text-violet-300">{settings.supportEmail}</span>{' '}
+          <span className="font-mono text-amber-300">{settings.supportEmail}</span>{' '}
           with the package name and details for prompt review.
         </p>
       </section>

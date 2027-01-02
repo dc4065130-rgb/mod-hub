@@ -1,65 +1,69 @@
 export function SkeletonCatalog() {
   return (
-    <div className="space-y-8 lg:space-y-10" aria-label="Loading catalog">
-      {/* Header + search skeleton */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-2.5">
-          <div className="h-3.5 w-28 rounded-lg bg-[#191926] skeleton-shimmer" />
-          <div className="h-9 w-52 rounded-xl bg-[#191926] skeleton-shimmer" />
+    <div className="space-y-6 lg:space-y-8" aria-label="Loading catalog">
+      {/* Mobile showcase header card skeleton */}
+      <div className="lg:hidden rounded-2xl bg-[#111828] border border-amber-400/15 p-4 space-y-3.5 skeleton-shimmer">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-xl bg-[#1C2640]" />
+            <div className="space-y-2">
+              <div className="h-4 w-28 rounded-lg bg-[#1C2640]" />
+              <div className="h-2.5 w-24 rounded-lg bg-[#1C2640]" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="h-10 w-10 rounded-full bg-[#1C2640]" />
+            <div className="h-10 w-10 rounded-full bg-[#1C2640]" />
+          </div>
         </div>
-        <div className="h-11 w-full md:max-w-sm rounded-xl bg-[#13131C] border border-white/[0.06] skeleton-shimmer" />
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="h-11 rounded-xl bg-[#1C2640]" />
+          <div className="h-11 rounded-xl bg-[#1C2640]" />
+        </div>
       </div>
 
-      {/* Featured carousel skeleton */}
-      <div className="flex gap-4 overflow-hidden">
-        {[0, 1].map((idx) => (
+      {/* Desktop action bar skeleton */}
+      <div className="hidden lg:flex items-center justify-between gap-4">
+        <div className="h-10 w-64 rounded-xl bg-[#111828] skeleton-shimmer" />
+        <div className="flex items-center gap-3">
+          <div className="h-11 w-40 rounded-xl bg-[#111828] skeleton-shimmer" />
+          <div className="h-11 w-72 rounded-xl bg-[#111828] skeleton-shimmer" />
+        </div>
+      </div>
+
+      {/* Hero carousel skeleton */}
+      <div className="h-[210px] sm:h-[250px] w-full rounded-3xl bg-[#111828] border border-amber-400/15 p-6 flex flex-col justify-end skeleton-shimmer">
+        <div className="flex items-center gap-4">
+          <div className="h-16 w-16 rounded-2xl bg-[#1C2640]" />
+          <div className="flex-1 space-y-2.5">
+            <div className="h-5 w-40 rounded-lg bg-[#1C2640]" />
+            <div className="h-3.5 w-28 rounded-lg bg-[#1C2640]" />
+          </div>
+          <div className="h-11 w-20 rounded-xl bg-[#1C2640]" />
+        </div>
+      </div>
+
+      {/* Filter chips skeleton */}
+      <div className="flex gap-2 overflow-hidden">
+        {[0, 1, 2, 3, 4].map((idx) => (
           <div
             key={idx}
-            className="shrink-0 w-[86%] sm:w-[420px] h-52 rounded-3xl bg-[#13131C] border border-white/[0.06] p-6 flex flex-col justify-between skeleton-shimmer"
-          >
-            <div className="flex items-center gap-4">
-              <div className="h-16 w-16 rounded-2xl bg-[#1E1E2E]" />
-              <div className="flex-1 space-y-2.5">
-                <div className="h-5 w-36 rounded-lg bg-[#1E1E2E]" />
-                <div className="h-3.5 w-24 rounded-lg bg-[#1E1E2E]" />
-              </div>
-            </div>
-            <div className="h-12 w-full rounded-2xl bg-[#1E1E2E]" />
-          </div>
+            className="h-10 w-24 shrink-0 rounded-full bg-[#111828] border border-white/[0.06] skeleton-shimmer"
+          />
         ))}
       </div>
 
-      {/* Telegram strip skeleton */}
-      <div className="h-16 w-full rounded-2xl bg-[#13131C] border border-white/[0.06] skeleton-shimmer" />
-
-      {/* App list skeleton (mobile compact rows / desktop cards) */}
-      <div className="md:hidden divide-y divide-white/[0.06] rounded-2xl bg-[#13131C] border border-white/[0.06] px-4">
-        {[0, 1, 2, 3].map((idx) => (
-          <div key={idx} className="flex items-center gap-3.5 py-3.5">
-            <div className="h-14 w-14 rounded-2xl bg-[#1E1E2E] skeleton-shimmer shrink-0" />
-            <div className="flex-1 space-y-2">
-              <div className="h-4 w-32 rounded-lg bg-[#1E1E2E] skeleton-shimmer" />
-              <div className="h-3 w-44 rounded-lg bg-[#1E1E2E] skeleton-shimmer" />
-            </div>
-            <div className="h-9 w-16 rounded-xl bg-[#1E1E2E] skeleton-shimmer shrink-0" />
-          </div>
-        ))}
-      </div>
-
-      <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {[0, 1, 2, 3, 4, 5].map((idx) => (
+      {/* 2-col mobile / 3-col tablet / 4-col desktop grid skeleton */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4 lg:gap-5">
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
           <div
             key={idx}
-            className="h-44 rounded-2xl bg-[#13131C] border border-white/[0.06] p-5 flex flex-col justify-between skeleton-shimmer"
+            className="rounded-2xl bg-[#111828] border border-white/[0.06] p-4 flex flex-col items-center gap-3 skeleton-shimmer"
           >
-            <div className="flex items-start gap-4">
-              <div className="h-14 w-14 rounded-2xl bg-[#1E1E2E]" />
-              <div className="flex-1 space-y-2">
-                <div className="h-4 w-32 rounded-lg bg-[#1E1E2E]" />
-                <div className="h-3 w-24 rounded-lg bg-[#1E1E2E]" />
-              </div>
-            </div>
-            <div className="h-8 w-full rounded-xl bg-[#1E1E2E]" />
+            <div className="h-[76px] w-[76px] rounded-[20px] bg-[#1C2640]" />
+            <div className="h-4 w-24 rounded-lg bg-[#1C2640]" />
+            <div className="h-3 w-16 rounded-lg bg-[#1C2640]" />
+            <div className="h-9 w-full rounded-xl bg-[#1C2640] mt-1" />
           </div>
         ))}
       </div>

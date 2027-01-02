@@ -40,13 +40,13 @@ export function LibraryView({
             Saved favorites and recent APK downloads stored right in your browser — no account needed.
           </p>
         </div>
-        <div className="flex items-center gap-1 rounded-xl bg-[#13131C] p-1 border border-white/[0.06] self-start">
+        <div className="flex items-center gap-1 rounded-xl bg-[#111828] p-1 border border-white/[0.07] self-start">
           <button
             type="button"
             onClick={() => setTab('favorites')}
-            className={`rounded-lg px-4 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               tab === 'favorites'
-                ? 'bg-violet-600 text-white'
+                ? 'bg-amber-400 text-[#0A0E17] font-bold'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -55,9 +55,9 @@ export function LibraryView({
           <button
             type="button"
             onClick={() => setTab('history')}
-            className={`rounded-lg px-4 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               tab === 'history'
-                ? 'bg-violet-600 text-white'
+                ? 'bg-amber-400 text-[#0A0E17] font-bold'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -81,8 +81,8 @@ export function LibraryView({
             ))}
           </div>
         ) : (
-          <div className="rounded-2xl border border-white/[0.07] bg-[#13131C] p-12 text-center">
-            <Heart className="mx-auto h-7 w-7 text-zinc-500" />
+          <div className="rounded-2xl border border-white/[0.07] bg-[#111828] p-12 text-center">
+            <Heart className="mx-auto h-7 w-7 text-amber-400/80" />
             <p className="mt-3 text-base font-medium text-white">
               No favorite apps saved yet
             </p>
@@ -92,7 +92,7 @@ export function LibraryView({
             <button
               type="button"
               onClick={onBrowseAll}
-              className="mt-5 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 cursor-pointer"
+              className="mt-5 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-[#0A0E17] hover:bg-amber-300 cursor-pointer"
             >
               Browse MOD APKs
             </button>
@@ -110,7 +110,7 @@ export function LibraryView({
               Clear history
             </button>
           </div>
-          <div className="rounded-2xl border border-white/[0.07] bg-[#13131C] divide-y divide-white/[0.06]">
+          <div className="rounded-2xl border border-white/[0.07] bg-[#111828] divide-y divide-white/[0.06]">
             {history.map((item) => {
               const live = apps.find((a) => a.id === item.appId);
               return (
@@ -129,19 +129,19 @@ export function LibraryView({
                       type="button"
                       disabled={!live}
                       onClick={() => live && onOpenApp(live)}
-                      className="truncate text-sm font-semibold text-white hover:text-violet-200 disabled:text-zinc-400 cursor-pointer disabled:cursor-default text-left block"
+                      className="truncate text-sm font-semibold text-white hover:text-amber-200 disabled:text-zinc-400 cursor-pointer disabled:cursor-default text-left block"
                     >
                       {item.name}
                     </button>
-                    <div className="mt-0.5 text-xs font-mono tabular-nums text-zinc-500">
-                      v{item.version} · {item.fileSizeLabel} · {formatRelativeDate(item.downloadedAt)}
+                    <div className="mt-0.5 text-xs font-mono tabular-nums text-zinc-400">
+                      <span className="text-amber-300">v{item.version}</span> · {item.fileSizeLabel} · {formatRelativeDate(item.downloadedAt)}
                     </div>
                   </div>
                   {live && (
                     <button
                       type="button"
                       onClick={() => onDownloadApp(live)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/[0.1] px-3.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-violet-500/40 hover:bg-violet-500/10 cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-400 hover:text-[#0A0E17] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Download again
@@ -153,8 +153,8 @@ export function LibraryView({
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/[0.07] bg-[#13131C] p-12 text-center">
-          <Download className="mx-auto h-7 w-7 text-zinc-500" />
+        <div className="rounded-2xl border border-white/[0.07] bg-[#111828] p-12 text-center">
+          <Download className="mx-auto h-7 w-7 text-amber-400/80" />
           <p className="mt-3 text-base font-medium text-white">
             Your download history is empty
           </p>
@@ -164,7 +164,7 @@ export function LibraryView({
           <button
             type="button"
             onClick={onBrowseAll}
-            className="mt-5 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 cursor-pointer"
+            className="mt-5 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-[#0A0E17] hover:bg-amber-300 cursor-pointer"
           >
             Explore catalog
           </button>

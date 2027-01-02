@@ -1,10 +1,11 @@
 export const APP_CATEGORIES = [
-  'Games MOD APK',
-  'Social Media Apps',
-  'Entertainment Apps',
-  'Premium Apps',
-  'Tools & Utilities',
-  'New MOD APK',
+  'Trending Drama Apps',
+  'OTT MODS',
+  'Video Editors',
+  'Photo Editors',
+  'Music Mods',
+  'VPN & Tools',
+  'Education',
 ] as const;
 
 export type AppCategory = (typeof APP_CATEGORIES)[number];

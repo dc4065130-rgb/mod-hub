@@ -24,7 +24,7 @@ export function TelegramPopupModal({
       onClick={onDismiss}
     >
       <div
-        className="relative w-full max-w-sm rounded-3xl bg-[#13131C] border border-violet-500/35 p-7 text-center space-y-5 shadow-2xl shadow-black/70"
+        className="relative w-full max-w-sm rounded-3xl bg-[#111828] border border-amber-400/35 p-7 text-center space-y-5 shadow-2xl shadow-black/70"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -36,7 +36,7 @@ export function TelegramPopupModal({
           <X className="h-4 w-4" />
         </button>
 
-        <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-600/20 border border-violet-500/30 text-violet-300">
+        <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-400/15 border border-amber-400/30 text-amber-300">
           <Send className="h-6 w-6" />
         </div>
 
@@ -55,7 +55,7 @@ export function TelegramPopupModal({
             target="_blank"
             rel="noopener noreferrer"
             onClick={onDismiss}
-            className="flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-500 active:scale-[0.98] transition-all"
+            className="flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-[#0A0E17] hover:bg-amber-300 active:scale-[0.98] transition-all"
           >
             <Send className="h-4 w-4" />
             {telegramLabel || 'Join Telegram Channel'}

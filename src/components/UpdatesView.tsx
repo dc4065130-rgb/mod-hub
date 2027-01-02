@@ -74,10 +74,10 @@ export function UpdatesView({
           <button
             type="button"
             onClick={handleEnableNotifications}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               notifStatus === 'granted'
-                ? 'bg-violet-500/15 text-violet-200 border border-violet-500/35'
-                : 'bg-violet-600 text-white hover:bg-violet-500'
+                ? 'bg-amber-400/15 text-amber-200 border border-amber-400/35'
+                : 'bg-amber-400 text-[#0A0E17] hover:bg-amber-300'
             }`}
           >
             <Bell className="h-3.5 w-3.5" />
@@ -87,12 +87,12 @@ export function UpdatesView({
       </div>
 
       {statusMessage && (
-        <div className="rounded-xl bg-[#13131C] border border-violet-500/30 px-4 py-3 text-xs text-violet-100">
+        <div className="rounded-xl bg-[#111828] border border-amber-400/30 px-4 py-3 text-xs text-amber-100">
           {statusMessage}
         </div>
       )}
 
-      <div className="flex items-center gap-1 rounded-xl bg-[#13131C] p-1 border border-white/[0.06] w-fit">
+      <div className="flex items-center gap-1 rounded-xl bg-[#111828] p-1 border border-white/[0.07] w-fit">
         {(
           [
             ['all', 'All activity'],
@@ -104,9 +104,9 @@ export function UpdatesView({
             key={key}
             type="button"
             onClick={() => setFilter(key)}
-            className={`rounded-lg px-4 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               filter === key
-                ? 'bg-violet-600 text-white'
+                ? 'bg-amber-400 text-[#0A0E17] font-bold'
                 : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
@@ -122,7 +122,7 @@ export function UpdatesView({
             return (
               <article
                 key={item.id}
-                className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-5 flex flex-col sm:flex-row sm:items-center gap-5 hover:border-white/[0.12] transition-colors"
+                className="rounded-2xl bg-[#111828] border border-white/[0.07] p-5 flex flex-col sm:flex-row sm:items-center gap-5 hover:border-amber-400/30 transition-colors"
               >
                 <AppIcon
                   src={item.appIcon}
@@ -136,11 +136,11 @@ export function UpdatesView({
                       type="button"
                       disabled={!liveApp}
                       onClick={() => liveApp && onOpenApp(liveApp)}
-                      className="font-semibold text-base text-white hover:text-violet-200 cursor-pointer disabled:cursor-default text-left"
+                      className="font-display font-semibold text-base text-white hover:text-amber-200 cursor-pointer disabled:cursor-default text-left"
                     >
                       {item.appName}
                     </button>
-                    <span className="font-mono text-xs tabular-nums text-violet-300">
+                    <span className="font-mono text-xs tabular-nums text-amber-300">
                       v{item.version}
                     </span>
                     <span aria-hidden="true" className="text-zinc-600">·</span>
@@ -160,14 +160,14 @@ export function UpdatesView({
                     <button
                       type="button"
                       onClick={() => onOpenApp(liveApp)}
-                      className="min-h-[38px] rounded-lg border border-white/[0.1] px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-white/[0.05] cursor-pointer whitespace-nowrap"
+                      className="min-h-[38px] rounded-xl border border-white/[0.1] px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-white/[0.05] cursor-pointer whitespace-nowrap"
                     >
                       Details
                     </button>
                     <button
                       type="button"
                       onClick={() => onDownloadApp(liveApp)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500 cursor-pointer whitespace-nowrap"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-[#0A0E17] hover:bg-amber-300 cursor-pointer whitespace-nowrap"
                     >
                       <Download className="h-3.5 w-3.5" />
                       APK
@@ -178,7 +178,7 @@ export function UpdatesView({
             );
           })
         ) : (
-          <div className="rounded-2xl bg-[#13131C] border border-white/[0.06] p-12 text-center text-sm text-zinc-400">
+          <div className="rounded-2xl bg-[#111828] border border-white/[0.07] p-12 text-center text-sm text-zinc-400">
             No updates match this filter yet.
           </div>
         )}

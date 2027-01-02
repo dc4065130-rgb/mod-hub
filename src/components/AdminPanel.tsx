@@ -107,7 +107,7 @@ export function AdminPanel({
   const [name, setName] = useState('');
   const [developer, setDeveloper] = useState('');
   const [packageName, setPackageName] = useState('');
-  const [category, setCategory] = useState<AppCategory>('Games MOD APK');
+  const [category, setCategory] = useState<AppCategory>('Trending Drama Apps');
   const [version, setVersion] = useState('1.0.0');
   const [minAndroid, setMinAndroid] = useState('Android 9.0+');
   const [fileSizeLabel, setFileSizeLabel] = useState('');
@@ -396,7 +396,7 @@ export function AdminPanel({
     setName('');
     setDeveloper('');
     setPackageName('');
-    setCategory('Games MOD APK');
+    setCategory('Trending Drama Apps');
     setVersion('1.0.0');
     setMinAndroid('Android 9.0+');
     setFileSizeLabel('');

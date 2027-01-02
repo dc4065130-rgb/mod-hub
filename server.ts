@@ -2,6 +2,7 @@ import 'dotenv/config';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import {Readable} from 'stream';
 import express, {type NextFunction, type Request, type Response} from 'express';
 import multer from 'multer';
 import {
@@ -229,27 +230,34 @@ async function startServer() {
     const initialUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`;
     const viewFallback = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view`;
 
+    const rawRange = typeof req.headers.range === 'string' ? req.headers.range.trim() : '';
+    const safeRange = /^bytes=\d*-\d*$/.test(rawRange) ? rawRange : '';
+
     const controller = new AbortController();
     const onClose = () => {
       if (!res.writableEnded) controller.abort();
     };
-    req.on('close', onClose);
+    res.on('close', onClose);
 
     try {
       const fetchAllowed = async (startUrl: string): Promise<globalThis.Response> => {
         let currentUrl = startUrl;
-        for (let hop = 0; hop < 5; hop += 1) {
+        for (let hop = 0; hop < 6; hop += 1) {
           const parsed = new URL(currentUrl);
           if (parsed.protocol !== 'https:' || !isAllowedDriveHost(parsed.hostname)) {
             throw new Error('Blocked non-Drive redirect.');
           }
+          const headers: Record<string, string> = {
+            'User-Agent':
+              'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+          };
+          if (safeRange) {
+            headers.Range = safeRange;
+          }
           const resp = await fetch(parsed.toString(), {
             redirect: 'manual',
             signal: controller.signal,
-            headers: {
-              'User-Agent':
-                'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
-            },
+            headers,
           });
           if (resp.status >= 300 && resp.status < 400) {
             const loc = resp.headers.get('location');
@@ -268,29 +276,39 @@ async function startServer() {
       if (ct.includes('text/html')) {
         const html = await upstream.text();
         const uuidMatch = html.match(/name="uuid"\s+value="([a-zA-Z0-9_-]{8,128})"/);
+        const confirmMatch = html.match(/name="confirm"\s+value="([a-zA-Z0-9_-]{1,32})"/);
         if (uuidMatch?.[1]) {
-          const confirmedUrl = `${initialUrl}&uuid=${encodeURIComponent(uuidMatch[1])}`;
+          const confirmToken = confirmMatch?.[1] || 't';
+          const confirmedUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=${encodeURIComponent(confirmToken)}&uuid=${encodeURIComponent(uuidMatch[1])}`;
           upstream = await fetchAllowed(confirmedUrl);
           ct = (upstream.headers.get('content-type') || '').toLowerCase();
         }
       }
 
       if (!upstream.ok || ct.includes('text/html') || !upstream.body) {
-        req.off('close', onClose);
+        res.off('close', onClose);
         res.redirect(302, viewFallback);
         return;
       }
 
+      res.status(upstream.status === 206 ? 206 : 200);
       res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-      res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${downloadName}"; filename*=UTF-8''${encodeURIComponent(downloadName)}`,
+      );
+      res.setHeader('Accept-Ranges', 'bytes');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'no-store');
       const len = upstream.headers.get('content-length');
       if (len && /^\d+$/.test(len)) {
         res.setHeader('Content-Length', len);
       }
+      const contentRange = upstream.headers.get('content-range');
+      if (contentRange && /^bytes\s+\d+-\d+\/(\d+|\*)$/.test(contentRange)) {
+        res.setHeader('Content-Range', contentRange);
+      }
 
-      const {Readable} = await import('stream');
       const nodeStream = Readable.fromWeb(
         upstream.body as unknown as import('stream/web').ReadableStream,
       );
@@ -300,7 +318,7 @@ async function startServer() {
       });
       nodeStream.pipe(res);
     } catch {
-      req.off('close', onClose);
+      res.off('close', onClose);
       if (!res.headersSent) {
         res.redirect(302, viewFallback);
       } else {
@@ -457,7 +475,7 @@ async function startServer() {
     }
 
     const appName = String(req.body?.appName || '').trim().slice(0, 100);
-    const categoryRaw = String(req.body?.category || 'New MOD APK').trim();
+    const categoryRaw = String(req.body?.category || 'OTT MODS').trim();
     const requestedVersion = String(req.body?.requestedVersion || 'Latest')
       .trim()
       .slice(0, 40);
@@ -607,7 +625,7 @@ async function startServer() {
       const packageName = String(req.body?.packageName || '')
         .trim()
         .slice(0, 120);
-      const categoryRaw = String(req.body?.category || 'New MOD APK').trim();
+      const categoryRaw = String(req.body?.category || 'OTT MODS').trim();
       const version = String(req.body?.version || '1.0.0').trim().slice(0, 32);
       const minAndroid = String(req.body?.minAndroid || 'Android 8.0+')
         .trim()

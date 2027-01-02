@@ -3,7 +3,7 @@ import {useState} from 'react';
 interface AppIconProps {
   src?: string;
   name: string;
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
   scale?: number;
   accentHue?: string;
   className?: string;
@@ -13,8 +13,9 @@ const SIZE_CLASSES: Record<NonNullable<AppIconProps['size']>, string> = {
   xs: 'h-9 w-9 rounded-[10px] text-xs',
   sm: 'h-12 w-12 rounded-[13px] text-sm',
   md: 'h-14 w-14 rounded-[15px] text-base',
-  lg: 'h-20 w-20 rounded-[20px] text-xl',
-  xl: 'h-24 w-24 rounded-[24px] text-2xl',
+  lg: 'h-[68px] w-[68px] rounded-[18px] text-xl',
+  xl: 'h-20 w-20 rounded-[20px] text-2xl',
+  '2xl': 'h-[76px] w-[76px] sm:h-[84px] sm:w-[84px] rounded-[20px] text-2xl',
 };
 
 export function AppIcon({
@@ -22,7 +23,7 @@ export function AppIcon({
   name,
   size = 'md',
   scale = 1,
-  accentHue = '#8B5CF6',
+  accentHue = '#FACC15',
   className = '',
 }: AppIconProps) {
   const [failed, setFailed] = useState(false);
@@ -37,7 +38,7 @@ export function AppIcon({
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden bg-[#191926] ring-1 ring-white/[0.08] flex items-center justify-center ${SIZE_CLASSES[size]} ${className}`}
+      className={`relative shrink-0 overflow-hidden bg-[#161F33] ring-1 ring-white/[0.1] shadow-lg shadow-black/35 flex items-center justify-center ${SIZE_CLASSES[size]} ${className}`}
     >
       {showImage ? (
         <img
@@ -52,9 +53,9 @@ export function AppIcon({
         />
       ) : (
         <div
-          className="flex h-full w-full items-center justify-center font-semibold tracking-tight text-violet-100 select-none"
+          className="flex h-full w-full items-center justify-center font-bold tracking-tight text-amber-100 select-none"
           style={{
-            background: `linear-gradient(135deg, ${accentHue}44 0%, #161624 55%, #0e0e16 100%)`,
+            background: `linear-gradient(135deg, ${accentHue}44 0%, #161F33 58%, #0A0E17 100%)`,
           }}
         >
           <span>{initials || 'M'}</span>
